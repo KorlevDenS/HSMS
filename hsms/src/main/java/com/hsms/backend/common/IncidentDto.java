@@ -12,6 +12,8 @@ public record IncidentDto(
             Instant slaStartedAt,
             Instant slaDeadlineAt,
             boolean slaBreached,
+            Instant firstDecisionAt,
+            String operatorLogin,
             Instant closedAt,
             String closedBy,
             EvacuationCommandDto evacuationCommand

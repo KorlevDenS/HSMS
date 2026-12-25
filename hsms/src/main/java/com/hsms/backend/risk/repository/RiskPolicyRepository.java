@@ -9,5 +9,6 @@ import java.util.Optional;
 public interface RiskPolicyRepository extends JpaRepository<RiskPolicy, Long> {
     Optional<RiskPolicy> findFirstByActiveTrueOrderByActiveFromDescIdDesc();
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     List<RiskPolicy> findByActiveTrue();
 }

@@ -9,5 +9,9 @@ public enum MissionStatus {
         CANCELLED,
         COMPLETED_PENDING_CLOSE,
         LOST,
-        CLOSED
+        CLOSED;
+
+        public boolean preparing() {
+            return this == DRAFT || this == READY_FOR_RISK || this == RISK_ASSESSED;
+        }
     }

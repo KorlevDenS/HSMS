@@ -19,7 +19,32 @@ export const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 700, letterSpacing: 0 }
   },
   components: {
-    MuiButton: { styleOverrides: { root: { minHeight: 38 } } },
+    MuiButton: {
+      defaultProps: { variant: 'outlined', disableElevation: true },
+      styleOverrides: {
+        root: {
+          minHeight: 38,
+          lineHeight: 1.35,
+          border: '1px solid currentColor',
+          '&.Mui-disabled': { borderColor: '#bdc6c2', color: '#68746f' },
+          '&.Mui-focusVisible': { outline: '2px solid currentColor', outlineOffset: 2 }
+        },
+        contained: {
+          borderColor: 'rgba(0, 0, 0, 0.24)',
+          '&:hover': { borderColor: 'rgba(0, 0, 0, 0.4)' },
+          '&.Mui-focusVisible': { outlineColor: '#1f6f68' }
+        }
+      }
+    },
+    MuiIconButton: {
+      styleOverrides: {
+        root: {
+          border: '1px solid currentColor',
+          borderRadius: 8,
+          '&.Mui-disabled': { borderColor: 'currentColor' }
+        }
+      }
+    },
     MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } }
   }
 });

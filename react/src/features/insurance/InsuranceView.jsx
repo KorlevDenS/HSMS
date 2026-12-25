@@ -12,33 +12,45 @@ function slaBreachText(value) {
   return '—';
 }
 
-export function InsuranceView({ run, ask, cases, selectedCase, setSelectedCaseId, api }) {
+export function InsuranceView({ missions, run, ask, cases, selectedCase, setSelectedCaseId, api }) {
+  const calculated = ['RECALCULATED', 'TERMS_UPDATED'].includes(selectedCase?.status);
+  const locked = !selectedCase || selectedCase.status === 'CLOSED';
+  const mission = missions.find(m => m.id === selectedCase?.missionId);
+  const canChange = calculated && (selectedCase.incidentId || ['CANCELLED', 'RISK_CANCELLED'].includes(mission?.status));
   const [terms, setTerms] = useState({
-    premium: selectedCase?.finalPremium || '',
+    premium: selectedCase?.finalPremium ?? '',
     reason: 'Ручное обновление условий после проверки данных'
   });
   const [rejectReason, setRejectReason] = useState('Данные кейса требуют повторной проверки');
   const [closeReason, setCloseReason] = useState('Финальное страховое решение');
 
   useEffect(() => {
-    setTerms((current) => ({ ...current, premium: selectedCase?.finalPremium || '' }));
+    setTerms((current) => ({ ...current, premium: selectedCase?.finalPremium ?? '' }));
   }, [selectedCase?.id, selectedCase?.finalPremium]);
 
   return (
     <Grid container spacing={2}>
       <Grid size={{ xs: 12 }}>
         <Panel title="Действия страхового контура">
+          <Alert sx={{ mb: 2 }} severity={selectedCase?.status === 'REJECTED' ? 'warning' : 'info'}>
+            {selectedCase ? `CLM-${selectedCase.id} · HRV-${selectedCase.missionId} · ${statusText(selectedCase.status)}. ` : 'Страховых случаев пока нет.'}
+            {selectedCase && !mission && 'Связанный рейс недоступен.'}
+            {locked && selectedCase && 'История доступна для просмотра.'}
+            {!locked && !calculated && 'Для принятия решения выполните перерасчёт.'}
+            {!locked && !mission?.closedAt && 'Для закрытия дождитесь решения диспетчера по рейсу.'}
+            {calculated && !canChange && 'Изменить условия можно при отмене или подтверждённом инциденте.'}
+          </Alert>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
-          <Button startIcon={<Cached />} disabled={!selectedCase} onClick={() => run('Страховой кейс пересчитан', () => api(`/insurance-cases/${selectedCase.id}/recalculate`, { method: 'POST', body: JSON.stringify({ reason: 'Перерасчёт по связанным данным рейса и инцидента' }) }))}>Пересчитать</Button>
+          <Button startIcon={<Cached />} disabled={locked} onClick={() => run('Страховой кейс пересчитан', () => api(`/insurance-cases/${selectedCase.id}/recalculate`, { method: 'POST', body: JSON.stringify({ reason: 'Перерасчёт по связанным данным рейса и инцидента' }) }))}>Пересчитать</Button>
           <TextField id="insurance-premium" name="premium" type="number" label="Премия" value={terms.premium} onChange={(event) => setTerms((current) => ({ ...current, premium: event.target.value }))} />
           <TextField id="insurance-terms-reason" name="termsReason" sx={{ flex: 1 }} label="Причина обновления" value={terms.reason} onChange={(event) => setTerms((current) => ({ ...current, reason: event.target.value }))} />
-          <Button startIcon={<Save />} disabled={!selectedCase || !terms.premium} onClick={() => run('Условия обновлены', () => api(`/insurance-cases/${selectedCase.id}/terms`, { method: 'PATCH', body: JSON.stringify({ premium: Number(terms.premium), reason: terms.reason }) }))}>Обновить условия</Button>
+          <Button startIcon={<Save />} disabled={!canChange || terms.premium === '' || Number(terms.premium) < 0 || !terms.reason.trim()} onClick={() => run('Условия обновлены', () => api(`/insurance-cases/${selectedCase.id}/terms`, { method: 'PATCH', body: JSON.stringify({ premium: Number(terms.premium), reason: terms.reason }) }))}>Обновить условия</Button>
         </Stack>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mt: 2 }}>
           <TextField id="insurance-reject-reason" name="rejectReason" sx={{ flex: 1 }} label="Причина отклонения" value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} />
-          <Button color="warning" disabled={!selectedCase} onClick={() => run('Перерасчёт отклонён', () => api(`/insurance-cases/${selectedCase.id}/reject-recalculation`, { method: 'POST', body: JSON.stringify({ reason: rejectReason }) }))}>Отклонить</Button>
+          <Button color="warning" disabled={!calculated || !rejectReason.trim()} onClick={() => run('Перерасчёт отклонён', () => api(`/insurance-cases/${selectedCase.id}/reject-recalculation`, { method: 'POST', body: JSON.stringify({ reason: rejectReason }) }))}>Отклонить</Button>
           <TextField id="insurance-close-reason" name="insuranceCloseReason" sx={{ flex: 1 }} label="Причина закрытия" value={closeReason} onChange={(event) => setCloseReason(event.target.value)} />
-          <Button startIcon={<CheckCircle />} disabled={!selectedCase} onClick={() => ask(
+          <Button startIcon={<CheckCircle />} disabled={!calculated || !closeReason.trim() || !mission?.closedAt} onClick={() => ask(
             'Закрытие страхового кейса',
             `Кейс CLM-${selectedCase.id} будет закрыт с финальной премией ${fmtNumber(selectedCase.finalPremium, 2)}.`,
             () => run('Страховой кейс закрыт', () => api(`/insurance-cases/${selectedCase.id}/close`, { method: 'POST', body: JSON.stringify({ reason: closeReason }) })),
@@ -62,7 +74,7 @@ export function InsuranceView({ run, ask, cases, selectedCase, setSelectedCaseId
             </TableHead>
             <TableBody>
               {cases.map((item) => (
-                <TableRow key={item.id} hover selected={item.id === selectedCase?.id} onClick={() => setSelectedCaseId(item.id)}>
+                <TableRow key={item.id} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSelectedCaseId(item.id); }} hover selected={item.id === selectedCase?.id} onClick={() => setSelectedCaseId(item.id)}>
                   <TableCell>CLM-{item.id}</TableCell>
                   <TableCell>HRV-{item.missionId}</TableCell>
                   <TableCell>{item.incidentId ? `INC-${item.incidentId}` : '—'}</TableCell>
@@ -76,7 +88,7 @@ export function InsuranceView({ run, ask, cases, selectedCase, setSelectedCaseId
         </Panel>
       </Grid>
       <Grid size={{ xs: 12 }}>
-        <Panel title="Страховой payload">
+        <Panel title="Данные страхового случая">
           {selectedCase ? (
             <Grid container spacing={1.5}>
               <Kpi title="Триггер" value={statusText(selectedCase.triggerType)} icon={<Policy />} />

@@ -46,7 +46,10 @@ public final class HsmsOps {
         if (value == null) {
             return "";
         }
-        return "\"" + String.valueOf(value).replace("\"", "\"\"") + "\"";
+        String text = String.valueOf(value);
+        String trimmed = text.stripLeading();
+        if (!trimmed.isEmpty() && "=+-@".indexOf(trimmed.charAt(0)) >= 0) text = "'" + text;
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     public static void requireRoute(Collection<?> route) {

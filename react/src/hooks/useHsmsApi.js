@@ -18,7 +18,7 @@ export function useHsmsApi(token) {
         }
       });
     } catch (error) {
-      const networkError = new Error(error.message || 'Сервер недоступен', { cause: error });
+      const networkError = new Error('Нет связи с сервером. Проверьте сеть и повторите действие.', { cause: error });
       networkError.status = 0;
       networkError.path = apiPath;
       throw networkError;
@@ -26,7 +26,7 @@ export function useHsmsApi(token) {
 
     if (!response.ok) {
       const error = await parseErrorResponse(response);
-      const apiError = new Error(error.action ? `${error.message}. ${error.action}` : error.message || `Ошибка API ${response.status}`);
+      const apiError = new Error(error.action ? `${error.message}. ${error.action}` : error.message || 'Запрос отклонён. Обновите данные и повторите действие.');
       apiError.status = response.status;
       apiError.path = apiPath;
       throw apiError;

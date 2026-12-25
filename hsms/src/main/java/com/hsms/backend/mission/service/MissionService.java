@@ -111,6 +111,7 @@ public class MissionService implements MissionApi {
             return false;
         }
         return missionRepository.findById(missionId)
+                .filter(m -> m.getActualStart() != null)
                 .map(Mission::getCrew)
                 .map(crew -> harvesterApi.isCrewAssignedToUser(userId, crew.getId()))
                 .orElse(false);
@@ -162,12 +163,8 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto updateMission(String actorLogin, long missionId, MissionPatchRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_ADMINISTRATOR);
-        Mission mission = dto.missionEntity(missionId);
-        if (mission.getStatus() == MissionStatus.ACTIVE
-                || mission.getStatus() == MissionStatus.CLOSED
-                || mission.getStatus() == MissionStatus.LOST
-                || mission.getStatus() == MissionStatus.CANCELLED
-                || mission.getStatus() == MissionStatus.RISK_CANCELLED) {
+        Mission mission = dto.lockMission(missionId);
+        if (!mission.getStatus().preparing()) {
             throw badRequest("Активный или закрытый рейс нельзя редактировать", "Создайте новый рейс или закройте текущий сценарий.");
         }
         if (request == null) {
@@ -225,10 +222,15 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto launchMission(String actorLogin, long missionId, LaunchRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_ADMINISTRATOR);
-        Mission mission = dto.missionEntity(missionId);
+        Mission mission = dto.lockMission(missionId);
+        if (mission.getStatus() != MissionStatus.RISK_ASSESSED || mission.getDraftMissingFields() != null) {
+            throw badRequest("Рейс не готов к запуску", "Заполните черновик и рассчитайте риск.");
+        }
+        dto.lockResources(mission);
         RiskSnapshotDto risk = dto.latestRisk(missionId)
                 .orElseThrow(() -> notFound("Снимок риска не найден", "Повторите расчет риска."));
-        if (risk.stale() || risk.validForRouteVersion() != mission.getRouteVersion()) {
+        if (!Objects.equals(dto.activeRiskPolicy().version(), risk.policyVersion())
+                || mission.getRiskReviewRequiredAt() != null || risk.stale() || risk.validForRouteVersion() != mission.getRouteVersion()) {
             throw badRequest("Оценка риска устарела", "Повторите расчет риска для текущего маршрута.");
         }
         if (risk.decisionZone() == DecisionZone.BLOCKING) {
@@ -236,10 +238,10 @@ public class MissionService implements MissionApi {
             throw badRequest("Запуск заблокирован: " + risk.blockingReason(), "Измените маршрут или оформите риск-отмену.");
         }
         if (risk.decisionZone() == DecisionZone.WARNING && (request == null || !request.confirmWarning())) {
-            throw badRequest("Risk-score требует явного подтверждения диспетчера", "Передайте confirmWarning=true и укажите основание решения.");
+            throw badRequest("Risk-score требует явного подтверждения диспетчера", "Отметьте подтверждение и укажите основание решения.");
         }
         if (risk.decisionZone() == DecisionZone.WARNING && !hasText(request.reason())) {
-            throw badRequest("Не указано основание запуска при предупреждении", "Опишите, почему рейс запускается при warning risk-score.");
+            throw badRequest("Не указано основание запуска при предупреждении", "Опишите, почему рейс запускается при повышенном риске.");
         }
         ensureResourcesFree(mission.getHarvester().getId(), mission.getCrew().getId(), missionId);
         Instant now = Instant.now();
@@ -258,6 +260,7 @@ public class MissionService implements MissionApi {
         missionPlanRepository.save(plan);
         audit.record(actor, "MISSION_LAUNCHED", "mission", missionId, missionId, Map.of(
                 "riskScore", risk.riskScore(),
+                "reason", request == null ? "" : blankToDefault(request.reason(), ""),
                 "confirmedWarning", request != null && request.confirmWarning()
         ));
         return dto.mission(missionId);
@@ -266,7 +269,10 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto recordRiskAssessment(String actorLogin, long missionId, long riskSnapshotId, Instant calculatedAt) {
         access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Mission mission = dto.missionEntity(missionId);
+        Mission mission = dto.lockMission(missionId);
+        if (!mission.getStatus().preparing() && mission.getStatus() != MissionStatus.ACTIVE) {
+            throw badRequest("Работы уже завершены", "Откройте сохранённую историю оценок.");
+        }
         MissionStatus nextStatus = mission.getStatus() == MissionStatus.ACTIVE ? MissionStatus.ACTIVE : MissionStatus.RISK_ASSESSED;
         mission.setRiskSnapshotId(riskSnapshotId);
         mission.setStatus(nextStatus);
@@ -280,9 +286,12 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto riskCancelMission(String actorLogin, long missionId, RiskCancelRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_ADMINISTRATOR);
-        Mission missionEntity = dto.missionEntity(missionId);
+        Mission missionEntity = dto.lockMission(missionId);
         Instant now = Instant.now();
-        String reason = blankToDefault(request == null ? null : request.reason(), "Отмена рейса из-за риска");
+        if (!missionEntity.getStatus().preparing() || request == null || !hasText(request.reason())) {
+            throw badRequest("Нельзя оформить риск-отмену", "Выберите незапущенный рейс и укажите причину.");
+        }
+        String reason = request.reason().trim();
         missionEntity.setStatus(MissionStatus.RISK_CANCELLED);
         missionEntity.setCloseReason(reason);
         missionEntity.setClosedBy(actor.getLogin());
@@ -290,7 +299,6 @@ public class MissionService implements MissionApi {
         missionEntity.setRiskReviewRequiredAt(null);
         missionEntity.setRiskReviewReason(null);
         missionEntity.setUpdatedAt(now);
-        releaseResources(missionEntity);
         missionRepository.saveAndFlush(missionEntity);
         riskCancelledMissions.increment();
         audit.record(actor, "MISSION_RISK_CANCELLED", "mission", missionId, missionId, Map.of(
@@ -326,7 +334,9 @@ public class MissionService implements MissionApi {
     public MissionPlanDto acknowledgePlan(String actorLogin, long missionId) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
         requireAssignedCrewActor(actor, missionId, "Подтверждайте план только по рейсу назначенного экипажа.");
+        dto.lockMission(missionId);
         MissionPlanDto plan = loadMissionPlan(missionId);
+        if (plan.acknowledgedAt() != null) return plan;
         Instant now = Instant.now();
         MissionPlan entity = missionPlanRepository.findById(plan.id())
                 .orElseThrow(() -> notFound("План рейса еще не опубликован", "Запустите рейс после актуального расчета риска."));
@@ -339,13 +349,16 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto submitMissionReport(String actorLogin, long missionId, MissionReportRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
+        Mission missionEntity = dto.lockMission(missionId);
         MissionDto mission = dto.mission(missionId);
         if (mission.status() != MissionStatus.ACTIVE && mission.status() != MissionStatus.COMPLETED_PENDING_CLOSE) {
             throw badRequest("Итоговый отчет можно передать только по активному или завершаемому рейсу", "Проверьте статус рейса.");
         }
         requireAssignedCrewActor(actor, missionId, "Передавайте итоговый отчет только по рейсу назначенного экипажа.");
+        if (request == null) throw badRequest("Нет отчёта", "Заполните итоговый отчёт.");
+        request = new MissionReportRequest(mission.actualStart(), request.actualEnd(), request.spiceAmount(),
+                request.harvesterFinalStatus(), request.abnormalSituations());
         requireCompleteMissionReport(request);
-        Mission missionEntity = dto.missionEntity(missionId);
         Instant now = Instant.now();
         MissionReport report = missionReportRepository.findByMissionId(missionId).orElseGet(MissionReport::new);
         report.setMissionId(missionId);
@@ -367,18 +380,19 @@ public class MissionService implements MissionApi {
     @Override
     public MissionDto closeMission(String actorLogin, long missionId, MissionCloseRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_ADMINISTRATOR);
+        Mission missionEntity = dto.lockMission(missionId);
         MissionDto mission = dto.mission(missionId);
-        Mission missionEntity = dto.missionEntity(missionId);
-        MissionStatus finalStatus = request == null || request.finalStatus() == null ? MissionStatus.CLOSED : request.finalStatus();
+        if (mission.status() != MissionStatus.COMPLETED_PENDING_CLOSE || request == null || !hasText(request.reason())) {
+            throw badRequest("Рейс нельзя закрыть", "Дождитесь отчёта экипажа, выберите итог и укажите основание.");
+        }
+        MissionStatus finalStatus = request.finalStatus();
         if (finalStatus != MissionStatus.CLOSED && finalStatus != MissionStatus.CANCELLED && finalStatus != MissionStatus.LOST) {
             throw badRequest("Недопустимый финальный статус рейса", "Выберите CLOSED, CANCELLED или LOST.");
         }
-        if (finalStatus == MissionStatus.CLOSED && mission.report() == null) {
+        if (mission.report() == null) {
             throw badRequest("Закрытие завершенного рейса невозможно без итогового отчета экипажа", "Сначала передайте итоговый отчет.");
         }
-        if (finalStatus == MissionStatus.CLOSED) {
-            requireCompleteMissionReport(mission.report());
-        }
+        requireCompleteMissionReport(mission.report());
         boolean hasOpenIncident = mission.incidentIds().stream()
                 .map(incidentId -> dto.incident(incidentId.longValue()))
                 .anyMatch(incident -> incident.status() != IncidentStatus.CLOSED);
@@ -386,7 +400,7 @@ public class MissionService implements MissionApi {
             throw badRequest("Связанный инцидент еще не закрыт", "Закройте инцидент или выберите финальный статус LOST/CANCELLED.");
         }
         Instant now = Instant.now();
-        String reason = blankToDefault(request == null ? null : request.reason(), "Рейс закрыт диспетчером");
+        String reason = request.reason().trim();
         missionEntity.setStatus(finalStatus);
         missionEntity.setCloseReason(reason);
         missionEntity.setClosedBy(actor.getLogin());
@@ -529,10 +543,10 @@ public class MissionService implements MissionApi {
     private void ensureResourcesFree(long harvesterId, long crewId, Long currentMissionId) {
         HarvesterDto harvester = dto.requireHarvester(harvesterId);
         CrewDto crew = dto.requireCrew(crewId);
-        if (harvester.status() == ResourceStatus.MAINTENANCE || harvester.status() == ResourceStatus.LOST) {
+        if (harvester.status() != ResourceStatus.READY) {
             throw badRequest("Выбранный харвестер недоступен", "Выберите свободный харвестер.");
         }
-        if (crew.status() == ResourceStatus.MAINTENANCE || crew.status() == ResourceStatus.LOST) {
+        if (crew.status() != ResourceStatus.READY) {
             throw badRequest("Выбранный экипаж недоступен", "Выберите свободный экипаж.");
         }
         long count = missionRepository.countActiveResourceAssignments(ACTIVE_RESOURCE_STATUSES, harvesterId, crewId, currentMissionId);
@@ -555,6 +569,10 @@ public class MissionService implements MissionApi {
         List<MissionRoute> points = new ArrayList<>();
         for (int index = 0; index < route.size(); index++) {
             RoutePointDto point = route.get(index);
+            if (point == null || !Double.isFinite(point.lat()) || !Double.isFinite(point.lon())
+                    || Math.abs(point.lat()) > 90 || Math.abs(point.lon()) > 180) {
+                throw badRequest("Координаты маршрута вне допустимых границ", "Проверьте точку № " + (index + 1));
+            }
             MissionRoute entity = new MissionRoute();
             entity.setSeqNo(index + 1);
             entity.setLat(point.lat());

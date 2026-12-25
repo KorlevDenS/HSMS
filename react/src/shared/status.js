@@ -23,7 +23,7 @@ export function objectLabel(type, id) {
 export function statusText(value) {
   return {
     DRAFT: 'Черновик',
-    READY_FOR_RISK: 'Готов к риску',
+    READY_FOR_RISK: 'Готов к оценке',
     RISK_ASSESSED: 'Риск рассчитан',
     ACTIVE: 'Активен',
     RISK_CANCELLED: 'Риск-отмена',
@@ -36,7 +36,7 @@ export function statusText(value) {
     MONITORING: 'Мониторинг',
     EVACUATION_ORDERED: 'Эвакуация',
     EVACUATION_ACKNOWLEDGED: 'Подтверждена',
-    WAITING_FOR_DATA: 'Ожидает данные',
+    WAITING_FOR_DATA: 'Ожидает данных',
     READY_FOR_RECALCULATION: 'К перерасчёту',
     RECALCULATED: 'Пересчитан',
     TERMS_UPDATED: 'Условия обновлены',
@@ -89,15 +89,22 @@ export function riskDecisionText(value) {
   }[value] || value || '—';
 }
 
+const launchHints = {
+  ALLOWED: 'Запуск разрешён',
+  WARNING: 'Для запуска укажите основание и подтвердите решение',
+  BLOCKING: 'Запуск заблокирован'
+};
+
 export function missionStatusHint(mission) {
   if (!mission) return 'Нет выбранного рейса';
   if (mission.draftMissingFields) return 'Черновик неполный';
-  if (mission.riskReviewRequiredAt && !terminalMissionStatuses.has(mission.status)) return 'Нужен новый risk snapshot';
-  if (mission.risk?.stale && !terminalMissionStatuses.has(mission.status)) return 'Risk snapshot устарел';
-  if (mission.status === 'RISK_ASSESSED') return `Риск ${mission.risk?.riskScore ?? '—'}/100, можно запускать по решению`;
+  if (mission.riskReviewRequiredAt && !terminalMissionStatuses.has(mission.status)) return 'Нужно пересчитать риск';
+  if (mission.risk?.stale && !terminalMissionStatuses.has(mission.status)) return 'Оценка риска устарела';
+  if (mission.status === 'READY_FOR_RISK') return 'Рассчитайте риск перед запуском';
+  if (mission.status === 'RISK_ASSESSED') return launchHints[mission.risk?.decisionZone] || 'Проверьте оценку риска';
   if (mission.status === 'ACTIVE' && !mission.plan?.acknowledgedAt) return 'План опубликован, экипаж не подтвердил';
   if (mission.status === 'ACTIVE') return 'Рейс выполняется';
-  if (mission.status === 'COMPLETED_PENDING_CLOSE') return 'Ожидает итоговый отчёт и закрытие';
+  if (mission.status === 'COMPLETED_PENDING_CLOSE') return mission.report ? 'Итоговый отчёт принят' : 'Ожидает итоговый отчёт';
   if (terminalMissionStatuses.has(mission.status)) return 'Финальный статус';
   return 'Ожидает следующего действия';
 }
@@ -105,9 +112,9 @@ export function missionStatusHint(mission) {
 export function slaState(incident, now = Date.now()) {
   if (!incident) return { label: '—', tone: 'primary' };
   if (incident.slaBreached) return { label: 'Нарушен', tone: 'error' };
-  if (terminalIncidentStatuses.has(incident.status)) return { label: 'Соблюдён', tone: 'success' };
+  if (incident.firstDecisionAt || terminalIncidentStatuses.has(incident.status)) return { label: 'Соблюдён', tone: 'success' };
   if (!incident.slaDeadlineAt) return { label: '—', tone: 'primary' };
-  if (now >= new Date(incident.slaDeadlineAt).getTime()) return { label: 'Нарушен', tone: 'error' };
+  if (now > new Date(incident.slaDeadlineAt).getTime()) return { label: 'Нарушен', tone: 'error' };
   const secondsLeft = Math.floor((new Date(incident.slaDeadlineAt).getTime() - now) / 1000);
   return {
     label: timeLeft(incident.slaDeadlineAt, now),

@@ -119,7 +119,7 @@ public class InsurancePolicyService implements InsuranceApi {
     @Override
     public InsuranceCaseDto recalculateInsurance(String actorLogin, long caseId, InsuranceRecalculateRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_INSURANCE_CONTOUR_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        InsuranceCase insurance = dto.insuranceCaseEntity(caseId);
+        InsuranceCase insurance = editable(caseId);
         String missing = sourceMissingData(insurance);
         if (hasText(missing)) {
             insurance.setMissingData(missing);
@@ -168,9 +168,14 @@ public class InsurancePolicyService implements InsuranceApi {
     @Override
     public InsuranceCaseDto updateInsuranceTerms(String actorLogin, long caseId, InsuranceTermsRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_INSURANCE_CONTOUR_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        InsuranceCase insurance = dto.insuranceCaseEntity(caseId);
-        if (request == null || request.premium() == null) {
-            throw badRequest("Не указан новый размер страховой премии", "Передайте premium после перерасчета.");
+        InsuranceCase insurance = editable(caseId);
+        if (insurance.getStatus() == InsuranceStatus.REJECTED
+                || (insurance.getIncidentId() == null && insurance.getTriggerType() != InsuranceTrigger.RISK_CANCELLATION
+                    && dto.mission(insurance.getMissionId()).status() != MissionStatus.CANCELLED)) {
+            throw badRequest("Нет основания для изменения условий", "Проверьте расчёт, отмену рейса или подтверждённый инцидент.");
+        }
+        if (request == null || request.premium() == null || request.premium().signum() < 0 || !hasText(request.reason())) {
+            throw badRequest("Не заполнены условия", "Укажите неотрицательную премию и причину изменения.");
         }
         if (insurance.getFinalRiskScore() == null || insurance.getFinalPremium() == null) {
             insurance.setStatus(InsuranceStatus.WAITING_FOR_DATA);
@@ -203,8 +208,12 @@ public class InsurancePolicyService implements InsuranceApi {
     @Override
     public InsuranceCaseDto rejectInsuranceRecalculation(String actorLogin, long caseId, InsuranceRejectRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_INSURANCE_CONTOUR_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        InsuranceCase insurance = dto.insuranceCaseEntity(caseId);
-        String reason = blankToDefault(request == null ? null : request.reason(), "Оператор отклонил расчет");
+        InsuranceCase insurance = editable(caseId);
+        if ((insurance.getStatus() != InsuranceStatus.RECALCULATED && insurance.getStatus() != InsuranceStatus.TERMS_UPDATED)
+                || request == null || !hasText(request.reason())) {
+            throw badRequest("Нельзя отклонить расчёт", "Выполните перерасчёт и укажите причину отказа.");
+        }
+        String reason = request.reason().trim();
         insurance.setStatus(InsuranceStatus.REJECTED);
         insuranceRecalculationRepository.findFirstByInsuranceCaseIdOrderByCalculatedAtDescIdDesc(caseId)
                 .ifPresent(recalculation -> recalculation.setRejectedReason(reason));
@@ -215,8 +224,8 @@ public class InsurancePolicyService implements InsuranceApi {
     @Override
     public InsuranceCaseDto closeInsuranceCase(String actorLogin, long caseId, InsuranceCloseRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_INSURANCE_CONTOUR_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
+        InsuranceCase insurance = editable(caseId);
         InsuranceCaseDto insuranceDto = dto.insuranceCase(caseId);
-        InsuranceCase insurance = dto.insuranceCaseEntity(caseId);
         String missing = closeMissingData(insurance);
         if (hasText(missing)) {
             insurance.setMissingData(missing);
@@ -260,6 +269,14 @@ public class InsurancePolicyService implements InsuranceApi {
     public List<InsuranceRecalculationDto> insuranceHistory(long caseId) {
         dto.insuranceCase(caseId);
         return dto.insuranceHistory(caseId);
+    }
+
+    private InsuranceCase editable(long id) {
+        InsuranceCase item = dto.lockCase(id);
+        if (item.getStatus() == InsuranceStatus.CLOSED) {
+            throw badRequest("Страховой случай закрыт", "Откройте историю решения.");
+        }
+        return item;
     }
 
     private BigDecimal calculatePremium(int riskScore, boolean hasIncident, boolean slaBreached, boolean lost) {

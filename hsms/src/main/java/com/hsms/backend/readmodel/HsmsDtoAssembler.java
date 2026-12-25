@@ -66,6 +66,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.hsms.backend.common.HsmsOps.csv;
 import static com.hsms.backend.common.HsmsOps.notFound;
@@ -96,6 +97,33 @@ public class HsmsDtoAssembler {
     private final EvacuationCommandRepository evacuationCommandRepository;
     private final InsuranceCaseRepository insuranceCaseRepository;
     private final InsuranceRecalculationRepository insuranceRecalculationRepository;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
+    // Take the lock before reading any state used for a command.
+    public Mission lockMission(long id) {
+        Mission entity = em.find(Mission.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (entity == null) throw notFound("Рейс не найден", "Обновите список рейсов.");
+        return entity;
+    }
+
+    public void lockResources(Mission mission) {
+        em.lock(mission.getHarvester(), jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        em.lock(mission.getCrew(), jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    public Incident lockIncident(long id) {
+        Incident incident = em.find(Incident.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (incident == null) throw notFound("Инцидент не найден", "Обновите очередь.");
+        return incident;
+    }
+
+    public InsuranceCase lockCase(long id) {
+        InsuranceCase item = em.find(InsuranceCase.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (item == null) throw notFound("Страховой случай не найден", "Обновите список.");
+        return item;
+    }
+
     private final AuditEventRepository auditEventRepository;
 
     public HsmsDtoAssembler(
@@ -192,7 +220,27 @@ public class HsmsDtoAssembler {
     }
 
     public List<MissionDto> missions() {
-        return missionRepository.findAllByOrderByIdAsc().stream().map(this::mission).toList();
+        // The dashboard and CSV read entire lists. Resolve each relationship in bulk.
+        var missions = missionRepository.findAllByOrderByIdAsc();
+        if (missions.isEmpty()) return List.of();
+        var plans = missionPlanRepository.findAll().stream()
+                .collect(Collectors.toMap(MissionPlan::getMissionId, this::plan));
+        var reports = missionReportRepository.findAll().stream()
+                .collect(Collectors.toMap(MissionReport::getId, this::report));
+        var incidents = incidentRepository.findAllByOrderByIdAsc().stream().collect(Collectors.groupingBy(
+                Incident::getMissionId, Collectors.mapping(Incident::getId, Collectors.toList())));
+        var cases = insuranceCaseRepository.findAll().stream().collect(Collectors.toMap(
+                InsuranceCase::getMissionId, item -> item, java.util.function.BinaryOperator.maxBy(
+                        Comparator.comparing(InsuranceCase::getOpenedAt).thenComparing(InsuranceCase::getId))));
+        var risks = riskScoreRepository.latestPerMission().stream()
+                .collect(Collectors.toMap(RiskScore::getMissionId, this::risk));
+        return missions.stream().map(m -> {
+            Long id = m.getId();
+            Long caseId = m.getInsuranceCaseId() != null ? m.getInsuranceCaseId()
+                    : Optional.ofNullable(cases.get(id)).map(InsuranceCase::getId).orElse(null);
+            return assembleMission(m, risks.get(id), plans.get(id), reports.get(m.getReportId()),
+                    incidents.getOrDefault(id, List.of()), caseId);
+        }).toList();
     }
 
     public MissionDto mission(long id) {
@@ -347,32 +395,34 @@ public class HsmsDtoAssembler {
     public DashboardDto dashboard(Instant from, Instant to) {
         Instant periodFrom = from == null ? Instant.EPOCH : from;
         Instant periodTo = to == null ? Instant.now() : to;
-        List<MissionDto> periodMissions = missions().stream()
-                .filter(mission -> !mission.createdAt().isBefore(periodFrom) && !mission.createdAt().isAfter(periodTo))
-                .toList();
+        if (periodTo.isBefore(periodFrom)) {
+            throw com.hsms.backend.common.HsmsOps.badRequest("Неверный период", "Проверьте даты начала и окончания.");
+        }
+        List<MissionStatus> periodMissions = missionRepository.statusesBetween(periodFrom, periodTo);
         List<IncidentDto> periodIncidents = incidents().stream()
                 .filter(incident -> !incident.slaStartedAt().isBefore(periodFrom) && !incident.slaStartedAt().isAfter(periodTo))
                 .toList();
-        long active = periodMissions.stream().filter(mission -> mission.status() == MissionStatus.ACTIVE).count();
-        long closed = periodMissions.stream().filter(mission -> mission.status() == MissionStatus.CLOSED || mission.status() == MissionStatus.LOST).count();
-        long cancelled = periodMissions.stream().filter(mission -> mission.status() == MissionStatus.RISK_CANCELLED || mission.status() == MissionStatus.CANCELLED).count();
+        long active = periodMissions.stream().filter(status -> status == MissionStatus.ACTIVE).count();
+        long closed = periodMissions.stream().filter(status -> status == MissionStatus.CLOSED || status == MissionStatus.LOST).count();
+        long cancelled = periodMissions.stream().filter(status -> status == MissionStatus.RISK_CANCELLED || status == MissionStatus.CANCELLED).count();
         long openIncidents = periodIncidents.stream().filter(incident -> incident.status() != IncidentStatus.CLOSED).count();
         long slaBreaches = periodIncidents.stream().filter(IncidentDto::slaBreached).count();
-        long totalIncidents = periodIncidents.size();
-        double compliance = totalIncidents == 0 ? 100.0 : (double) (totalIncidents - slaBreaches) / totalIncidents * 100.0;
-        double avgReaction = periodIncidents.stream()
-                .filter(incident -> incident.closedAt() != null)
-                .mapToLong(incident -> Duration.between(incident.slaStartedAt(), incident.closedAt()).toSeconds())
-                .average()
-                .orElse(0.0);
-        long openInsurance = insuranceCases().stream().filter(insurance -> insurance.status() != InsuranceStatus.CLOSED).count();
-        BigDecimal avgPremium = averagePremium();
+        long totalIncidents = periodIncidents.stream().filter(i -> i.firstDecisionAt() != null || i.slaBreached()).count();
+        Double compliance = totalIncidents == 0 ? null : (double) (totalIncidents - slaBreaches) / totalIncidents * 100.0;
+        var avgReaction = periodIncidents.stream()
+                .filter(incident -> incident.firstDecisionAt() != null)
+                .mapToDouble(incident -> Duration.between(incident.slaStartedAt(), incident.firstDecisionAt()).toMillis() / 1000.0)
+                .average();
+        List<InsuranceCaseDto> periodCases = insuranceCases().stream()
+                .filter(item -> !item.openedAt().isBefore(periodFrom) && !item.openedAt().isAfter(periodTo)).toList();
+        long openInsurance = periodCases.stream().filter(insurance -> insurance.status() != InsuranceStatus.CLOSED).count();
+        BigDecimal avgPremium = averagePremium(periodCases);
         Map<Severity, Long> bySeverity = new LinkedHashMap<>();
         for (Severity severity : Severity.values()) {
             bySeverity.put(severity, periodIncidents.stream().filter(incident -> incident.severity() == severity).count());
         }
-        return new DashboardDto(active, closed, cancelled, openIncidents, slaBreaches, round(compliance),
-                round(avgReaction), openInsurance, avgPremium, bySeverity, periodFrom, periodTo);
+        return new DashboardDto(periodMissions.size(), active, closed, cancelled, openIncidents, slaBreaches,
+                compliance == null ? null : round(compliance), avgReaction.isPresent() ? round(avgReaction.getAsDouble()) : null, openInsurance, avgPremium, bySeverity, periodFrom, periodTo);
     }
 
     public String missionReportCsv() {
@@ -405,7 +455,7 @@ public class HsmsDtoAssembler {
     }
 
     public String incidentReportCsv() {
-        StringBuilder builder = new StringBuilder("id,missionId,status,severity,slaStartedAt,slaDeadlineAt,slaBreached,closedAt,decision\n");
+        StringBuilder builder = new StringBuilder("id,missionId,status,severity,slaStartedAt,slaDeadlineAt,slaBreached,closedAt,decision,firstDecisionAt,operator,reason\n");
         incidents().stream()
                 .sorted(Comparator.comparingLong(IncidentDto::id))
                 .forEach(incident -> builder.append(incident.id()).append(',')
@@ -416,6 +466,10 @@ public class HsmsDtoAssembler {
                         .append(incident.slaDeadlineAt()).append(',')
                         .append(incident.slaBreached()).append(',')
                         .append(incident.closedAt() == null ? "" : incident.closedAt()).append(',')
+                        .append(incident.evacuationCommand() != null ? incident.evacuationCommand().status().name()
+                                : incident.firstDecisionAt() != null ? "MONITORING" : "PENDING").append(',')
+                        .append(incident.firstDecisionAt() == null ? "" : incident.firstDecisionAt()).append(',')
+                        .append(csv(incident.operatorLogin())).append(',')
                         .append(csv(incident.classificationReason()))
                         .append('\n'));
         return builder.toString();
@@ -435,6 +489,14 @@ public class HsmsDtoAssembler {
                 : insuranceCaseRepository.findFirstByMissionIdOrderByOpenedAtDescIdDesc(mission.getId())
                 .map(InsuranceCase::getId)
                 .orElse(null);
+        return assembleMission(mission, risk, plan(mission.getId()).orElse(null),
+                mission.getReportId() == null ? null : missionReportRepository.findById(mission.getReportId()).map(this::report).orElse(null),
+                incidentRepository.findByMissionIdOrderByIdAsc(mission.getId()).stream().map(Incident::getId).toList(),
+                insuranceCaseId);
+    }
+
+    private MissionDto assembleMission(Mission mission, RiskSnapshotDto risk, MissionPlanDto plan,
+                                        MissionReportDto report, List<Long> incidentIds, Long insuranceCaseId) {
         return new MissionDto(
                 mission.getId(),
                 mission.getTitle(),
@@ -453,9 +515,9 @@ public class HsmsDtoAssembler {
                 mission.getRouteVersion(),
                 mission.getRoute().stream().map(this::route).toList(),
                 risk,
-                plan(mission.getId()).orElse(null),
-                mission.getReportId() == null ? null : missionReportRepository.findById(mission.getReportId()).map(this::report).orElse(null),
-                incidentRepository.findByMissionIdOrderByIdAsc(mission.getId()).stream().map(Incident::getId).toList(),
+                plan,
+                report,
+                incidentIds,
                 insuranceCaseId,
                 mission.getClosedBy(),
                 mission.getDraftMissingFields(),
@@ -541,6 +603,8 @@ public class HsmsDtoAssembler {
                 incident.getSlaStartedAt(),
                 incident.getSlaDeadlineAt(),
                 incident.isSlaBreached(),
+                incident.getFirstDecisionAt(),
+                incident.getOperatorLogin(),
                 incident.getClosedAt(),
                 incident.getClosedBy(),
                 incident.getEvacuationCommandId() == null ? null : evacuation(incident.getEvacuationCommandId()).orElse(null)
@@ -641,8 +705,8 @@ public class HsmsDtoAssembler {
         );
     }
 
-    private BigDecimal averagePremium() {
-        List<BigDecimal> premiums = insuranceCases().stream()
+    private BigDecimal averagePremium(List<InsuranceCaseDto> periodCases) {
+        List<BigDecimal> premiums = periodCases.stream()
                 .map(InsuranceCaseDto::finalPremium)
                 .filter(premium -> premium != null)
                 .toList();
@@ -663,7 +727,7 @@ public class HsmsDtoAssembler {
     }
 
     private int incidentQueueRank(Incident incident) {
-        if (incident.getStatus() == IncidentStatus.CLOSED
+        if (incident.getFirstDecisionAt() != null || incident.getStatus() == IncidentStatus.CLOSED
                 || incident.getStatus() == IncidentStatus.MONITORING
                 || incident.getStatus() == IncidentStatus.EVACUATION_ACKNOWLEDGED) {
             return 2;

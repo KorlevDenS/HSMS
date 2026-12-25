@@ -55,6 +55,9 @@ public class Incident {
     @Column(name = "sla_breached_notified_at")
     private Instant slaBreachedNotifiedAt;
 
+    @Column(name = "first_decision_at")
+    private Instant firstDecisionAt;
+
     @Column(name = "closed_at")
     private Instant closedAt;
 

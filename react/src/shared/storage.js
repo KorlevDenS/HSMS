@@ -20,10 +20,10 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-export function loadTelemetryQueue() {
-  return readJson(TELEMETRY_QUEUE_KEY, []);
+export function loadTelemetryQueue(owner) {
+  return readJson(TELEMETRY_QUEUE_KEY + "." + owner, []);
 }
 
-export function saveTelemetryQueue(queue) {
-  localStorage.setItem(TELEMETRY_QUEUE_KEY, JSON.stringify(queue));
+export function saveTelemetryQueue(owner, queue) {
+  localStorage.setItem(TELEMETRY_QUEUE_KEY + "." + owner, JSON.stringify(queue));
 }

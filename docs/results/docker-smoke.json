@@ -1,0 +1,20 @@
+{
+  "signal": "SIGTERM",
+  "ui_tls": 200,
+  "readiness": "UP",
+  "grafana": "12.3.2",
+  "dashboards": [
+    "HSMS Domain Operations",
+    "JVM (Micrometer)",
+    "Spring Boot 2.1 System Monitor"
+  ],
+  "prometheus_up": true,
+  "authenticated": true,
+  "bootstrap": 200,
+  "sse": "event:CONNECTED",
+  "initial_state": "DRAFT",
+  "recovery_s": 14.578,
+  "automatic_restarts": 1,
+  "restored_state": "DRAFT",
+  "prometheus_after_restart": true
+}

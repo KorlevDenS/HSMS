@@ -10,6 +10,7 @@
     </parent>
     <groupId>com.hsms</groupId>
     <artifactId>backend</artifactId>
+    <packaging>${delivery}</packaging>
     <version>0.0.1-SNAPSHOT</version>
     <name>hsms</name>
     <description>hsms</description>
@@ -31,6 +32,7 @@
         <url/>
     </scm>
     <properties>
+        <delivery>jar</delivery>
         <java.version>17</java.version>
         <spring-modulith.version>2.0.6</spring-modulith.version>
         <jmolecules.version>2025.0.2</jmolecules.version>
@@ -263,4 +265,18 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>helios</id>
+            <properties><delivery>war</delivery></properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-tomcat</artifactId>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build><finalName>hsms</finalName></build>
+        </profile>
+    </profiles>
 </project>

@@ -1,7 +1,9 @@
+import process from 'node:process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: process.env.HSMS_WEB_BASE || '/',
   plugins: [react()],
   build: {
     rollupOptions: {
@@ -14,8 +16,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8177',
-      '/actuator': 'http://localhost:8177'
+      '/api': process.env.HSMS_PROXY || 'http://localhost:8177',
+      '/actuator': process.env.HSMS_PROXY || 'http://localhost:8177'
     }
   }
 });

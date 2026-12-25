@@ -9,3 +9,8 @@ output/playwright/
 
 react/node_modules/
 react/dist/
+qa/__pycache__/
+output/qa/
+output/venv/
+scripts/__pycache__/
+output/releases/

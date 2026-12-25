@@ -5,14 +5,15 @@ import { emptyNewUser, shortRole } from '../../app/navigation';
 import { Panel } from '../../shared/components/Panel';
 import { RoleSelect } from '../../shared/components/RoleSelect';
 import { detailsText, fmtDate } from '../../shared/formatters';
+import { realtimeText } from '../../shared/realtime';
 import { objectLabel } from '../../shared/status';
 
 export function AdminView({ api, run, users, policy, audit, missions, incidents, cases }) {
   const [warningThreshold, setWarningThreshold] = useState(policy?.warningThreshold || 50);
   const [blockThreshold, setBlockThreshold] = useState(policy?.blockThreshold || 75);
   const [changeReason, setChangeReason] = useState('');
-  const [validatedScenarios, setValidatedScenarios] = useState('normal launch, warning launch, blocking risk, degraded telemetry, incident, CHOAM insurance');
-  const [choamImpact, setChoamImpact] = useState('Risk policy version remains traceable in risk snapshots and insurance decisions');
+  const [validatedScenarios, setValidatedScenarios] = useState('');
+  const [choamImpact, setChoamImpact] = useState('');
   const [newUser, setNewUser] = useState(emptyNewUser);
   const [roleDrafts, setRoleDrafts] = useState({});
   const [historyTarget, setHistoryTarget] = useState('');
@@ -29,14 +30,15 @@ export function AdminView({ api, run, users, policy, audit, missions, incidents,
   }, [users]);
 
   const historyTargets = useMemo(() => [
+    ...(users || []).map(user => ({ value: `hsms_user:${user.id}`, label: `Права · ${user.login}` })),
     ...(missions || []).map((mission) => ({ value: `mission:${mission.id}`, label: `HRV-${mission.id} · ${mission.title}` })),
     ...(incidents || []).map((incident) => ({ value: `incident:${incident.id}`, label: `INC-${incident.id} · HRV-${incident.missionId}` })),
     ...(cases || []).map((item) => ({ value: `insurance_case:${item.id}`, label: `CLM-${item.id} · HRV-${item.missionId}` }))
-  ], [missions, incidents, cases]);
+  ], [users, missions, incidents, cases]);
 
   useEffect(() => {
     if ((!historyTarget || !historyTargets.some((target) => target.value === historyTarget)) && historyTargets.length) {
-      setHistoryTarget(historyTargets[0].value);
+      setHistoryTarget(historyTargets.find(t => t.value.startsWith('mission:'))?.value || historyTargets[0].value);
     }
   }, [historyTarget, historyTargets]);
 
@@ -166,8 +168,15 @@ export function AdminView({ api, run, users, policy, audit, missions, incidents,
                 {historyRows.map((event) => (
                   <TableRow key={event.id}>
                     <TableCell>{fmtDate(event.createdAt)}</TableCell>
-                    <TableCell>{event.action}</TableCell>
-                    <TableCell>{objectLabel(event.objectType, event.objectId)}</TableCell>
+                    <TableCell title={event.action}>{realtimeText(event.action)}</TableCell>
+                    <TableCell>
+                      {historyTargets.some(t => t.value === `${event.objectType}:${event.objectId}`)
+                        ? <Button size="small" onClick={() => setHistoryTarget(`${event.objectType}:${event.objectId}`)}>{objectLabel(event.objectType, event.objectId)}</Button>
+                        : objectLabel(event.objectType, event.objectId)}
+                      {event.missionId && event.objectType !== 'mission' && (missions.some(m => m.id === event.missionId)
+                        ? <Button size="small" onClick={() => setHistoryTarget(`mission:${event.missionId}`)}>HRV-{event.missionId}</Button>
+                        : 'Связанный рейс недоступен')}
+                    </TableCell>
                     <TableCell>{event.actorLogin} · {shortRole(event.actorRole)}</TableCell>
                     <TableCell>{detailsText(event.details)}</TableCell>
                   </TableRow>

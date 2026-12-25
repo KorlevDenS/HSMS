@@ -225,14 +225,14 @@ public class HarvesterService implements HarvesterApi {
     @Override
     public TelemetryResponse submitTelemetry(String actorLogin, long missionId, TelemetryRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
+        dto.lockMission(missionId);
         MissionDto mission = dto.mission(missionId);
         if (mission.status() != MissionStatus.ACTIVE) {
             throw badRequest("Телеметрию можно передавать только по активному рейсу", "Проверьте идентификатор и статус рейса.");
         }
-        if (!access.roles(actor).contains(RoleCode.ROLE_ADMINISTRATOR)) {
-            if (!isCrewAssignedToUser(actor.getId(), mission.crewId())) {
-                throw forbidden("Экипаж не назначен на этот рейс", "Передавайте телеметрию только от пользователя, связанного с экипажем рейса.");
-            }
+        if (!access.roles(actor).contains(RoleCode.ROLE_ADMINISTRATOR)
+                && !isCrewAssignedToUser(actor.getId(), mission.crewId())) {
+            throw forbidden("Экипаж не назначен на этот рейс", "Передавайте телеметрию только от пользователя, связанного с экипажем рейса.");
         }
         if (request == null || !hasText(request.externalEventId())) {
             throw badRequest("Не указан идентификатор пакета телеметрии", "Передайте externalEventId для идемпотентной обработки.");
@@ -247,7 +247,10 @@ public class HarvesterService implements HarvesterApi {
 
         Instant now = Instant.now();
         TelemetryEventDto last = dto.latestAcceptedTelemetry(missionId).orElse(null);
-        Instant eventTime = request.eventTime() == null ? now : request.eventTime();
+        if (request.eventTime() == null || !hasText(request.equipmentStatus())) {
+            throw badRequest("Пакет телеметрии неполный", "Укажите время события и состояние оборудования.");
+        }
+        Instant eventTime = request.eventTime();
         telemetryService.validateEventTime(eventTime, now);
         FreshnessStatus freshness = (last != null && eventTime.isBefore(last.eventTime())) || telemetryService.isDelayed(eventTime, now)
                 ? FreshnessStatus.STALE
@@ -269,10 +272,10 @@ public class HarvesterService implements HarvesterApi {
 
         boolean riskMarkedStale = false;
         TelemetryEventDto savedDto = dto.telemetryByExternalId(missionId, externalEventId).orElseThrow();
-        if (freshness == FreshnessStatus.STALE) {
+        if (freshness == FreshnessStatus.STALE && last == null) {
             riskMarkedStale = invalidateRiskForTelemetry(actorLogin, actor, missionId, now, "Пакет телеметрии устарел или пришел не по порядку", 70,
                     "Требуется ручная проверка: телеметрия устарела или пришла не по порядку.");
-        } else if (shouldInvalidateRisk(last, savedDto)) {
+        } else if (freshness == FreshnessStatus.ACCEPTED && shouldInvalidateRisk(last, savedDto)) {
             int priority = monitoringPriority(savedDto.equipmentStatus());
             riskMarkedStale = invalidateRiskForTelemetry(actorLogin, actor, missionId, now, "Факторы телеметрии изменились", priority,
                     "Телеметрия указывает на ухудшение оборудования: " + savedDto.equipmentStatus());

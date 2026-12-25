@@ -17,7 +17,10 @@ public class HsmsAuthenticationFilter extends OncePerRequestFilter {
 
     private final HsmsTokenService tokenService;
 
-    public HsmsAuthenticationFilter(HsmsTokenService tokenService) {
+    private final com.hsms.backend.common.HsmsAccessService access;
+
+    public HsmsAuthenticationFilter(HsmsTokenService tokenService, com.hsms.backend.common.HsmsAccessService access) {
+        this.access = access;
         this.tokenService = tokenService;
     }
 
@@ -27,13 +30,17 @@ public class HsmsAuthenticationFilter extends OncePerRequestFilter {
         if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
                 HsmsPrincipal principal = tokenService.parse(token);
+                var user = access.requireUser(principal.id());
+                if (!user.getLogin().equals(principal.login()) || !access.roles(user).equals(principal.roles())) {
+                    throw new IllegalArgumentException("Права изменились. Войдите заново.");
+                }
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         principal,
                         token,
                         principal.authorities()
                 );
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (IllegalArgumentException ignored) {
+            } catch (IllegalArgumentException | com.hsms.backend.common.HsmsException ignored) {
                 SecurityContextHolder.clearContext();
             }
         }

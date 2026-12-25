@@ -1,7 +1,7 @@
 import { Alert, Box, Chip, Stack, Typography } from '@mui/material';
 import { terminalMissionStatuses } from '../../shared/constants';
 import { Panel } from '../../shared/components/Panel';
-import { fmtNumber } from '../../shared/formatters';
+import { fmtDate, fmtNumber } from '../../shared/formatters';
 import { missionStatusHint, riskDecisionText, statusColor, statusText } from '../../shared/status';
 
 function MissionCardRow({ label, children }) {
@@ -30,8 +30,10 @@ export function MissionCard({ mission, compact, embedded = false }) {
         <MissionCardRow label="P(attack)">{mission.risk ? `${fmtNumber(mission.risk.pAttack * 100, 1)}%` : '—'}</MissionCardRow>
         <MissionCardRow label="Risk-score">{mission.risk?.riskScore ?? '—'}{mission.risk ? ` · ${riskDecisionText(mission.risk.decisionZone)}` : ''}</MissionCardRow>
         <MissionCardRow label="Приоритет мониторинга">{mission.monitoringPriority || 0}</MissionCardRow>
+        {mission.plan?.acknowledgedAt && <MissionCardRow label="План получен">{mission.plan.acknowledgedBy} · {fmtDate(mission.plan.acknowledgedAt)}</MissionCardRow>}
+        {mission.closeReason && <MissionCardRow label="Основание">{mission.closeReason}</MissionCardRow>}
         {mission.closedBy && <MissionCardRow label="Закрыл">{mission.closedBy}</MissionCardRow>}
-        {mission.draftMissingFields && <Alert severity="warning">Не хватает данных: {mission.draftMissingFields}</Alert>}
+        {mission.draftMissingFields && <Alert severity="warning">Не хватает данных: {mission.draftMissingFields.split(', ').map(key => ({ title: 'название', zoneId: 'зона', harvesterId: 'харвестер', crewId: 'экипаж', plannedStart: 'начало', plannedEnd: 'окончание', route: 'две точки маршрута' }[key] || key)).join(', ')}</Alert>}
         {mission.riskReviewRequiredAt && !terminal && <Alert severity="warning">Риск требует пересчёта: {mission.riskReviewReason || 'изменились факторы'}</Alert>}
         {mission.monitoringContext && <Alert severity={mission.monitoringPriority >= 90 ? 'error' : 'warning'}>{mission.monitoringContext}</Alert>}
         {mission.risk?.stale && !terminal && <Alert severity="warning">Оценка риска устарела</Alert>}

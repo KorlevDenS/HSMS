@@ -138,9 +138,14 @@ public class AuthService implements AuthApi {
         }
         HsmsUser user = userRepository.findById(userId)
                 .orElseThrow(() -> notFound("Пользователь не найден", "Проверьте идентификатор пользователя."));
+        String previousRoles = user.getRoles().stream().map(Role::getName).sorted().collect(Collectors.joining(","));
+        if (actor.getId().equals(userId) && !request.roles().contains(RoleCode.ROLE_ADMINISTRATOR)) {
+            throw badRequest("Нельзя снять с себя права администратора", "Обратитесь к другому администратору.");
+        }
         user.setRoles(resolveRoles(request.roles()));
         HsmsUser saved = userRepository.save(user);
         audit.record(actor, "USER_ROLES_UPDATED", "hsms_user", userId, null, Map.of(
+                "previousRoles", previousRoles,
                 "login", saved.getLogin(),
                 "roles", saved.getRoles().stream().map(Role::getName).collect(Collectors.joining(","))
         ));
@@ -168,7 +173,7 @@ public class AuthService implements AuthApi {
                 visibleMissions,
                 visibleIncidents(roles, visibleMissionIds),
                 visibleInsuranceCases(roles, visibleMissionIds),
-                hasAny(roles, RoleCode.ROLE_OPERATIONS_MANAGEMENT, RoleCode.ROLE_ADMINISTRATOR)
+                hasAny(roles, RoleCode.ROLE_ADMINISTRATOR)
                         ? dto.auditSnapshot()
                         : List.of(),
                 dto.activeRiskPolicy(),
@@ -227,7 +232,7 @@ public class AuthService implements AuthApi {
         }
         if (hasAny(roles, RoleCode.ROLE_HARVESTER_CREW)) {
             return dto.missions().stream()
-                    .filter(mission -> mission.crewId() != null && visibleCrewIds.contains(mission.crewId()))
+                    .filter(mission -> mission.actualStart() != null && mission.crewId() != null && visibleCrewIds.contains(mission.crewId()))
                     .toList();
         }
         return List.of();
@@ -255,7 +260,7 @@ public class AuthService implements AuthApi {
                 RoleCode.ROLE_INSURANCE_CONTOUR_OPERATOR,
                 RoleCode.ROLE_OPERATIONS_MANAGEMENT,
                 RoleCode.ROLE_ADMINISTRATOR)) {
-            return dto.incidents();
+            return dto.incidentQueue();
         }
         if (hasAny(roles, RoleCode.ROLE_HARVESTER_CREW)) {
             return dto.incidents().stream()

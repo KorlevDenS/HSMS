@@ -92,6 +92,7 @@ public class SecurityService implements SecurityApi {
     @Override
     public AlarmResponse submitAlarm(String actorLogin, long missionId, AlarmRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
+        dto.lockMission(missionId);
         MissionDto mission = dto.mission(missionId);
         if (mission.status() != MissionStatus.ACTIVE) {
             throw badRequest("Тревогу можно отправить только по активному рейсу", "Проверьте статус рейса.");
@@ -101,7 +102,7 @@ public class SecurityService implements SecurityApi {
         var existing = dto.alarmByExternalId(missionId, normalizedExternalId);
         if (existing.isPresent()) {
             IncidentDto incident = dto.incident(existing.get().incidentId());
-            return new AlarmResponse(existing.get().alarmId(), incident.id(), "Повторная тревога добавлена к существующему инциденту", incident);
+            return new AlarmResponse(existing.get().alarmId(), incident.id(), "Тревога уже принята", incident);
         }
 
         Instant now = Instant.now();
@@ -154,19 +155,24 @@ public class SecurityService implements SecurityApi {
 
     @Override
     public IncidentDto incident(long incidentId) {
-        Incident incident = dto.incidentEntity(incidentId);
-        updateSlaIfNeeded(incident, null);
         return dto.incident(incidentId);
     }
 
     @Override
     public IncidentDto classifyIncident(String actorLogin, long incidentId, ClassificationRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         updateSlaIfNeeded(incident, actor);
-        Severity severity = request == null || request.severity() == null ? Severity.MEDIUM : request.severity();
+        if (request == null || request.severity() == null || request.reason() == null || request.reason().isBlank()) {
+            throw badRequest("Не заполнена классификация", "Выберите критичность и укажите причину.");
+        }
+        if (incident.getStatus() == IncidentStatus.EVACUATION_ORDERED || incident.getStatus() == IncidentStatus.EVACUATION_ACKNOWLEDGED) {
+            throw badRequest("Решение об эвакуации уже принято", "Проверьте статус команды.");
+        }
+        if (incident.getFirstDecisionAt() == null) incident.setFirstDecisionAt(Instant.now());
+        Severity severity = request.severity();
         IncidentStatus status = severity == Severity.LOW ? IncidentStatus.MONITORING : IncidentStatus.CLASSIFIED;
-        String reason = blankToDefault(request == null ? null : request.reason(), "Классификация оператора штаба");
+        String reason = request.reason().trim();
         incident.setSeverity(severity);
         incident.setStatus(status);
         incident.setClassificationReason(reason);
@@ -181,7 +187,7 @@ public class SecurityService implements SecurityApi {
     @Override
     public EvacuationCommandDto issueEvacuation(String actorLogin, long incidentId, EvacuationRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         updateSlaIfNeeded(incident, actor);
         if (incident.getEvacuationCommandId() != null) {
             EvacuationCommand existing = evacuationCommandRepository.findById(incident.getEvacuationCommandId()).orElse(null);
@@ -194,6 +200,14 @@ public class SecurityService implements SecurityApi {
         }
 
         Instant now = Instant.now();
+        if (incident.getFirstDecisionAt() == null) {
+            if (request == null || request.reason() == null || request.reason().isBlank()) {
+                throw badRequest("Нет основания для эвакуации", "Укажите причину.");
+            }
+            incident.setFirstDecisionAt(now);
+            incident.setClassificationReason(request.reason().trim());
+            incident.setOperatorLogin(actorLogin);
+        }
         EvacuationCommand command = new EvacuationCommand();
         command.setIncidentId(incidentId);
         command.setMissionId(incident.getMissionId());
@@ -222,7 +236,7 @@ public class SecurityService implements SecurityApi {
     @Override
     public EvacuationCommandDto markEvacuationDelivered(String actorLogin, long incidentId) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         requireAssignedCrewActor(actor, incident.getMissionId(), "Фиксируйте доставку эвакуации только от пользователя, связанного с экипажем рейса.");
         if (incident.getEvacuationCommandId() == null) {
             throw badRequest("Команда эвакуации еще не отправлена", "Дождитесь решения штаба безопасности.");
@@ -240,21 +254,20 @@ public class SecurityService implements SecurityApi {
     @Override
     public EvacuationCommandDto acknowledgeEvacuation(String actorLogin, long incidentId) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_HARVESTER_CREW, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         requireAssignedCrewActor(actor, incident.getMissionId(), "Подтверждайте эвакуацию только от пользователя, связанного с экипажем рейса.");
         if (incident.getEvacuationCommandId() == null) {
             throw badRequest("Команда эвакуации еще не отправлена", "Дождитесь решения штаба безопасности.");
         }
         EvacuationCommand command = evacuationCommandRepository.findById(incident.getEvacuationCommandId())
                 .orElseThrow(() -> badRequest("Команда эвакуации еще не отправлена", "Дождитесь решения штаба безопасности."));
-        if (command.getStatus() == EvacuationStatus.EXPIRED || command.getStatus() == EvacuationStatus.DELIVERY_FAILED) {
+        if (command.getStatus() == EvacuationStatus.ACKNOWLEDGED) return dto.evacuation(command.getId()).orElseThrow();
+        if (command.getStatus() != EvacuationStatus.DELIVERED || command.getExpiresAt() == null
+                || Instant.now().isAfter(command.getExpiresAt())) {
             throw badRequest("Команда эвакуации не может быть подтверждена", "Повторите отправку команды после восстановления канала связи.");
         }
         Instant now = Instant.now();
         command.setStatus(EvacuationStatus.ACKNOWLEDGED);
-        if (command.getDeliveredAt() == null) {
-            command.setDeliveredAt(now);
-        }
         command.setAcknowledgedAt(now);
         command.setAcknowledgedBy(actor.getLogin());
         incident.setStatus(IncidentStatus.EVACUATION_ACKNOWLEDGED);
@@ -265,7 +278,7 @@ public class SecurityService implements SecurityApi {
     @Override
     public EvacuationCommandDto markEvacuationDeliveryFailed(String actorLogin, long incidentId, EvacuationRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         if (incident.getEvacuationCommandId() == null) {
             throw badRequest("Команда эвакуации еще не отправлена", "Сначала отправьте команду эвакуации.");
         }
@@ -292,7 +305,7 @@ public class SecurityService implements SecurityApi {
     @Override
     public EvacuationCommandDto cancelEvacuation(String actorLogin, long incidentId, EvacuationRequest request) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         if (incident.getEvacuationCommandId() == null) {
             throw badRequest("Команда эвакуации еще не отправлена", "Отменять можно только опубликованную команду эвакуации.");
         }
@@ -318,8 +331,11 @@ public class SecurityService implements SecurityApi {
     @Override
     public IncidentDto closeIncident(String actorLogin, long incidentId) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR, RoleCode.ROLE_ADMINISTRATOR);
-        Incident incident = dto.incidentEntity(incidentId);
+        Incident incident = openIncident(incidentId);
         updateSlaIfNeeded(incident, actor);
+        if (incident.getFirstDecisionAt() == null) {
+            throw badRequest("Нет решения штаба", "Выберите критичность и подтвердите решение.");
+        }
         requireEvacuationResolvedBeforeClose(incident);
         Instant now = Instant.now();
         incident.setStatus(IncidentStatus.CLOSED);
@@ -370,11 +386,19 @@ public class SecurityService implements SecurityApi {
                 });
     }
 
+    private Incident openIncident(long id) {
+        Incident incident = dto.lockIncident(id);
+        if (incident.getStatus() == IncidentStatus.CLOSED) {
+            throw badRequest("Инцидент закрыт", "Выберите открытый инцидент.");
+        }
+        return incident;
+    }
+
     private void updateSlaIfNeeded(Incident incident, HsmsUser actor) {
         if (!incident.isSlaBreached()
                 && incident.getSlaDeadlineAt() != null
                 && Instant.now().isAfter(incident.getSlaDeadlineAt())
-                && incident.getStatus() == IncidentStatus.OPEN) {
+                && incident.getFirstDecisionAt() == null) {
             incident.setSlaBreached(true);
             incident.setSlaBreachedNotifiedAt(Instant.now());
             slaBreaches.increment();

@@ -106,7 +106,7 @@ export function AppFrame({
                 </FormControl>
               )}
               <Tooltip title="Обновить данные">
-                <IconButton onClick={() => refresh('Данные обновлены')}><Cached /></IconButton>
+                <IconButton aria-label="Обновить данные" onClick={() => refresh('Данные обновлены')}><Cached /></IconButton>
               </Tooltip>
               <Chip icon={<Security />} label={sessionUser.roles.map(shortRole).join(', ')} />
               <Button variant="outlined" startIcon={<Logout />} onClick={signOut}>Выйти</Button>
@@ -115,7 +115,7 @@ export function AppFrame({
           {busy && <LinearProgress />}
         </AppBar>
 
-        <Box className="content">
+        <Box className="content" component="main" aria-busy={busy}>
           {children}
         </Box>
       </Box>

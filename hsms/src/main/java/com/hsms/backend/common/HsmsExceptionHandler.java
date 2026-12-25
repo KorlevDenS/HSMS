@@ -30,13 +30,26 @@ public class HsmsExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> unreadableRequest(HttpMessageNotReadableException exception) {
         return ResponseEntity.badRequest()
-                .body(new ApiError("Некорректное тело запроса", "Проверьте JSON и типы передаваемых полей.", 400, Instant.now()));
+                .body(new ApiError("Некорректное тело запроса", "Проверьте обязательные поля, даты и числа.", 400, Instant.now()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> accessDenied(AccessDeniedException exception) {
         return ResponseEntity.status(403)
                 .body(new ApiError("Недостаточно прав для операции", "Войдите пользователем с подходящей ролью.", 403, Instant.now()));
+    }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.dao.DataIntegrityViolationException.class})
+    public ResponseEntity<ApiError> invalidValue(Exception exception) {
+        return ResponseEntity.badRequest().body(new ApiError("Данные не прошли проверку",
+                "Проверьте значения полей и уникальность записи.", 400, Instant.now()));
+    }
+
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    public void disconnected(org.springframework.web.context.request.async.AsyncRequestNotUsableException exception) {
+        // A closed SSE connection cannot receive a JSON error response.
+        log.debug("Client disconnected from asynchronous request", exception);
     }
 
     @ExceptionHandler(Exception.class)

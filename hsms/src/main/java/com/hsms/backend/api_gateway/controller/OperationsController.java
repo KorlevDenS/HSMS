@@ -43,7 +43,7 @@ public class OperationsController extends HsmsControllerSupport {
     }
 
     @GetMapping("/audit")
-    @PreAuthorize("hasAnyAuthority('ROLE_OPERATIONS_MANAGEMENT','ROLE_ADMINISTRATOR')")
+    @PreAuthorize("hasAuthority('ROLE_ADMINISTRATOR')")
     public List<AuditEventDto> audit() {
         return authApi.auditSnapshot();
     }

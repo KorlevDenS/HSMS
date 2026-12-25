@@ -20,7 +20,7 @@ const securityDecisionActions = new Set([
 ]);
 
 function latestAcceptedTelemetry(telemetry) {
-  return telemetry.find((event) => event.freshnessStatus === 'ACCEPTED') || telemetry[0] || null;
+  return telemetry.find((event) => event.freshnessStatus === 'ACCEPTED') || null;
 }
 
 function coordinateText(telemetry) {
@@ -120,9 +120,9 @@ function RiskHistoryTable({ riskHistory }) {
         </TableHead>
         <TableBody>
           {riskHistory.length === 0 && <EmptyRow colSpan={5} text="Расчётов риска нет" />}
-          {riskHistory.slice(0, 6).map((risk) => (
+          {riskHistory.map((risk) => (
             <TableRow key={risk.id}>
-              <TableCell>{fmtDate(risk.calculatedAt)}</TableCell>
+              <TableCell>{fmtDate(risk.calculatedAt)}<Typography variant="caption" display="block">Маршрут {risk.validForRouteVersion} · правила {risk.policyVersion}</Typography></TableCell>
               <TableCell>
                 <Stack spacing={0.25}>
                   <Typography fontWeight={700}>{risk.riskScore}/100</Typography>

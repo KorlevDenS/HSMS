@@ -13,8 +13,8 @@ import { MissionOperationalContext } from '../missions/MissionOperationalContext
 export function SecurityView({ run, ask, dataVersion, incidents, missions, selectedIncident, setSelectedIncidentId, api }) {
   const now = useNow();
   const [classification, setClassification] = useState({
-    severity: 'HIGH',
-    reason: 'Сигнатура угрозы подтверждена по телеметрии'
+    severity: selectedIncident?.severity || 'HIGH',
+    reason: selectedIncident?.classificationReason || ''
   });
   const [evacuationReason, setEvacuationReason] = useState('Решение штаба безопасности');
   const [deliveryFailureReason, setDeliveryFailureReason] = useState('Канал связи не подтвердил доставку команды');
@@ -29,6 +29,11 @@ export function SecurityView({ run, ask, dataVersion, incidents, missions, selec
   const selectedEvacuationStatus = selectedIncident?.evacuationCommand?.status;
   const selectedEvacuationTerminal = terminalEvacuationStatuses.has(selectedEvacuationStatus);
 
+  const confirmed = Boolean(selectedIncident?.firstDecisionAt);
+  const inFlight = Boolean(selectedEvacuationStatus && !selectedEvacuationTerminal);
+  const canClose = confirmed && !selectedIncidentClosed && !inFlight &&
+    (!['HIGH', 'CRITICAL'].includes(selectedIncident?.severity) || selectedEvacuationStatus === 'ACKNOWLEDGED');
+
   function updateClassification(field, value) {
     setClassification((current) => ({ ...current, [field]: value }));
   }
@@ -36,7 +41,44 @@ export function SecurityView({ run, ask, dataVersion, incidents, missions, selec
   return (
     <Grid container spacing={2}>
       <Grid size={{ xs: 12 }}>
-        <Panel title="Решение штаба">
+        <Panel title="Очередь инцидентов" className="incident-queue">
+          {!incidents.length && <Alert severity="info">Тревог нет. Новые сигналы появятся здесь автоматически.</Alert>}
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>ID</TableCell>
+                <TableCell>Рейс</TableCell>
+                <TableCell>Критичность</TableCell>
+                <TableCell>Статус</TableCell>
+                <TableCell>НВР</TableCell>
+                <TableCell>Эвакуация</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {incidents.map((incident) => {
+                const incidentSla = slaState(incident, now);
+                return (
+                <TableRow key={incident.id} hover selected={incident.id === selectedIncident?.id} onClick={() => setSelectedIncidentId(incident.id)}>
+                  <TableCell><Button size="small">INC-{incident.id}</Button></TableCell>
+                  <TableCell>HRV-{incident.missionId}</TableCell>
+                  <TableCell><Chip size="small" color={severityColor(incident.severity)} label={severityText(incident.severity)} /></TableCell>
+                  <TableCell><Chip size="small" color={statusColor(incident.status)} label={statusText(incident.status)} /></TableCell>
+                  <TableCell><Chip size="small" color={incidentSla.tone === 'primary' ? 'default' : incidentSla.tone} label={incidentSla.label} /></TableCell>
+                  <TableCell>{incident.evacuationCommand ? statusText(incident.evacuationCommand.status) : '—'}</TableCell>
+                </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Panel>
+      </Grid>
+      <Grid size={{ xs: 12 }}>
+        <Panel title={selectedIncident ? `Решение штаба · INC-${selectedIncident.id} · HRV-${selectedIncident.missionId}` : 'Решение штаба'}>
+          {selectedIncident && !selectedIncidentClosed && <Alert sx={{ mb: 2 }} severity={selectedSla.tone === 'error' ? 'error' : 'info'}>
+            НВР — {selectedSla.label}. {!confirmed && 'Укажите критичность и причину. Подтверждение классификации фиксирует первое решение о наблюдении.'}
+            {confirmed && !canClose && 'Дождитесь подтверждения эвакуации перед закрытием.'}
+            {selectedEvacuationStatus === 'EXPIRED' && ' Срок подтверждения истёк. Отправьте команду повторно.'}
+          </Alert>}
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
             <FormControl sx={{ minWidth: 180 }}>
               <InputLabel id="incident-severity-label" htmlFor="incident-severity-native">Критичность</InputLabel>
@@ -48,17 +90,17 @@ export function SecurityView({ run, ask, dataVersion, incidents, missions, selec
               </Select>
             </FormControl>
             <TextField id="classification-reason" name="classificationReason" sx={{ flex: 1 }} label="Причина классификации" value={classification.reason} onChange={(event) => updateClassification('reason', event.target.value)} />
-            <Button startIcon={<Tune />} disabled={selectedIncidentClosed} onClick={() => run('Инцидент классифицирован', () => api(`/incidents/${selectedIncident.id}/classification`, { method: 'PATCH', body: JSON.stringify(classification) }))}>Классифицировать</Button>
+            <Button startIcon={<Tune />} disabled={selectedIncidentClosed || inFlight || selectedEvacuationStatus === 'ACKNOWLEDGED' || !classification.reason.trim()} onClick={() => ask('Подтвердить наблюдение', `Критичность — ${severityText(classification.severity)}. ${classification.reason}`, () => run('Инцидент классифицирован', () => api(`/incidents/${selectedIncident.id}/classification`, { method: 'PATCH', body: JSON.stringify(classification) })))}>Подтвердить наблюдение</Button>
           </Stack>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mt: 2 }}>
             <TextField id="evacuation-reason" name="evacuationReason" sx={{ flex: 1 }} label="Основание эвакуации" value={evacuationReason} onChange={(event) => setEvacuationReason(event.target.value)} />
-          <Button color="error" startIcon={<EmergencyRecording />} disabled={selectedIncidentClosed} onClick={() => ask(
+          <Button color="error" startIcon={<EmergencyRecording />} disabled={selectedIncidentClosed || !confirmed || inFlight || selectedEvacuationStatus === 'ACKNOWLEDGED' || !evacuationReason.trim()} onClick={() => ask(
             'Команда эвакуации',
-            `Команда будет отправлена экипажу рейса HRV-${selectedIncident.missionId}; таймер подтверждения начнёт отсчёт сразу.`,
+            `Команда будет отправлена экипажу рейса HRV-${selectedIncident.missionId}. Таймер подтверждения начнёт отсчёт сразу.`,
             () => run('Команда эвакуации отправлена', () => api(`/incidents/${selectedIncident.id}/evacuation`, { method: 'POST', body: JSON.stringify({ reason: evacuationReason }) })),
             true
           )}>Эвакуация</Button>
-          <Button disabled={selectedIncidentClosed} onClick={() => run('Инцидент закрыт', () => api(`/incidents/${selectedIncident.id}/close`, { method: 'POST', body: '{}' }))}>Закрыть</Button>
+          <Button disabled={!canClose} onClick={() => ask('Закрыть инцидент', 'Решение и данные НВР поступят в страховой контур.', () => run('Инцидент закрыт', () => api(`/incidents/${selectedIncident.id}/close`, { method: 'POST', body: '{}' })))}>Закрыть</Button>
           </Stack>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mt: 2 }}>
             <TextField id="evacuation-delivery-failure-reason" name="deliveryFailureReason" sx={{ flex: 1 }} label="Причина сбоя доставки" value={deliveryFailureReason} onChange={(event) => setDeliveryFailureReason(event.target.value)} />
@@ -91,37 +133,6 @@ export function SecurityView({ run, ask, dataVersion, incidents, missions, selec
               />
             </Box>
           </Box>
-        </Panel>
-      </Grid>
-      <Grid size={{ xs: 12 }}>
-        <Panel title="Очередь инцидентов">
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>ID</TableCell>
-                <TableCell>Рейс</TableCell>
-                <TableCell>Критичность</TableCell>
-                <TableCell>Статус</TableCell>
-                <TableCell>НВР</TableCell>
-                <TableCell>Эвакуация</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {incidents.map((incident) => {
-                const incidentSla = slaState(incident, now);
-                return (
-                <TableRow key={incident.id} hover selected={incident.id === selectedIncident?.id} onClick={() => setSelectedIncidentId(incident.id)}>
-                  <TableCell>INC-{incident.id}</TableCell>
-                  <TableCell>HRV-{incident.missionId}</TableCell>
-                  <TableCell><Chip size="small" color={severityColor(incident.severity)} label={severityText(incident.severity)} /></TableCell>
-                  <TableCell><Chip size="small" color={statusColor(incident.status)} label={statusText(incident.status)} /></TableCell>
-                  <TableCell><Chip size="small" color={incidentSla.tone === 'primary' ? 'default' : incidentSla.tone} label={incidentSla.label} /></TableCell>
-                  <TableCell>{incident.evacuationCommand ? statusText(incident.evacuationCommand.status) : '—'}</TableCell>
-                </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
         </Panel>
       </Grid>
     </Grid>

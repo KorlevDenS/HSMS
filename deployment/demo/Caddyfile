@@ -1,0 +1,21 @@
+https://localhost:8443 {
+    tls internal
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+    }
+    handle /api/v1/incidents/stream {
+        reverse_proxy spring:8177 {
+            flush_interval -1
+        }
+    }
+    @server path /api/v1/* /v3/api-docs* /swagger-ui* /actuator/health*
+    handle @server {
+        reverse_proxy spring:8177
+    }
+    handle {
+        root * /srv
+        file_server
+    }
+}

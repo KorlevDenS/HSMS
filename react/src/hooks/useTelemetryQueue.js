@@ -1,50 +1,56 @@
 import { useCallback, useEffect, useState } from 'react';
 import { loadTelemetryQueue, saveTelemetryQueue } from '../shared/storage';
+import { isTransientApiError } from '../shared/realtime';
 
-const FLUSH_INTERVAL_MS = 8000;
-
-export function useTelemetryQueue({ api, refresh, sessionToken }) {
-  const [telemetryQueue, setTelemetryQueue] = useState(loadTelemetryQueue);
-
+export function useTelemetryQueue({ api, refresh, owner, notify }) {
+  const [queue, setQueue] = useState([]);
   const enqueueTelemetry = useCallback((missionId, payload) => {
-    setTelemetryQueue((current) => {
-      const nextQueue = [...current, { missionId, payload }];
-      saveTelemetryQueue(nextQueue);
-      return nextQueue;
-    });
-  }, []);
-
-  const flushTelemetryQueue = useCallback(async () => {
-    if (!sessionToken || telemetryQueue.length === 0) return;
-
-    const remaining = [];
-    for (const item of telemetryQueue) {
-      try {
-        await api(`/missions/${item.missionId}/telemetry`, {
-          method: 'POST',
-          body: JSON.stringify(item.payload)
-        });
-      } catch {
-        remaining.push(item);
-      }
-    }
-
-    setTelemetryQueue(remaining);
-    saveTelemetryQueue(remaining);
-    if (remaining.length === 0) {
-      await refresh('Буфер телеметрии отправлен');
-    }
-  }, [api, refresh, sessionToken, telemetryQueue]);
+    const next = [...loadTelemetryQueue(owner), { missionId, payload }];
+    saveTelemetryQueue(owner, next);
+    setQueue(next);
+    notify('warning', 'Нет связи. Пакет сохранён на устройстве и будет отправлен автоматически.');
+  }, [owner, notify]);
 
   useEffect(() => {
-    const onOnline = () => { flushTelemetryQueue().catch(() => undefined); };
-    window.addEventListener('online', onOnline);
-    const interval = window.setInterval(() => { flushTelemetryQueue().catch(() => undefined); }, FLUSH_INTERVAL_MS);
+    setQueue(owner ? loadTelemetryQueue(owner) : []);
+    if (!owner) return undefined;
+    let stopped = false;
+    let sending = false;
+    async function flush() {
+      if (sending || stopped) return;
+      sending = true;
+      let sent = 0;
+      try {
+        for (const item of loadTelemetryQueue(owner)) {
+          if (stopped) return;
+          try {
+            await api(`/missions/${item.missionId}/telemetry`, { method: 'POST', body: JSON.stringify(item.payload) });
+            sent += 1;
+          } catch (error) {
+            if (isTransientApiError(error) || error.status === 401) break;
+            notify('error', `Пакет рейса HRV-${item.missionId} отклонён. ${error.message}`);
+          }
+          // Preserve packets enqueued while this request was in flight.
+          const rest = loadTelemetryQueue(owner).filter(q => q.payload.externalEventId !== item.payload.externalEventId);
+          saveTelemetryQueue(owner, rest);
+          if (!stopped) setQueue(rest);
+        }
+        if (stopped) return;
+        if (sent) await refresh('Телеметрия из буфера передана');
+      } catch (error) {
+        notify('error', error.message);
+      } finally {
+        sending = false;
+      }
+    }
+    flush();
+    window.addEventListener('online', flush);
+    const interval = window.setInterval(flush, 8000);
     return () => {
-      window.removeEventListener('online', onOnline);
+      stopped = true;
+      window.removeEventListener('online', flush);
       window.clearInterval(interval);
     };
-  }, [flushTelemetryQueue]);
-
-  return { enqueueTelemetry, telemetryQueue };
+  }, [api, refresh, owner, notify]);
+  return { enqueueTelemetry, telemetryQueue: queue };
 }

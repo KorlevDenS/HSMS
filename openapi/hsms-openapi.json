@@ -14,7 +14,7 @@
     "/api/v1/users": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "auth-controller"
         ],
         "operationId": "createUser",
         "requestBody": {
@@ -44,7 +44,7 @@
     "/api/v1/simulation/desert-scenarios": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "simulation-controller"
         ],
         "operationId": "runDesertSimulation",
         "requestBody": {
@@ -73,7 +73,7 @@
     "/api/v1/missions": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "missions",
         "responses": {
@@ -94,7 +94,7 @@
       },
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "createMission",
         "requestBody": {
@@ -124,7 +124,7 @@
     "/api/v1/missions/{missionId}/telemetry": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "telemetry",
         "parameters": [
@@ -156,7 +156,7 @@
       },
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "submitTelemetry",
         "parameters": [
@@ -197,7 +197,7 @@
     "/api/v1/missions/{missionId}/risk-cancel": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "riskCancelMission",
         "parameters": [
@@ -237,7 +237,7 @@
     "/api/v1/missions/{missionId}/risk-assessments": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "assessRisk",
         "parameters": [
@@ -268,7 +268,7 @@
     "/api/v1/missions/{missionId}/report": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "submitReport",
         "parameters": [
@@ -309,7 +309,7 @@
     "/api/v1/missions/{missionId}/plan/ack": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "acknowledgePlan",
         "parameters": [
@@ -340,7 +340,7 @@
     "/api/v1/missions/{missionId}/launch": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "launchMission",
         "parameters": [
@@ -380,7 +380,7 @@
     "/api/v1/missions/{missionId}/close": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "closeMission",
         "parameters": [
@@ -420,7 +420,7 @@
     "/api/v1/missions/{missionId}/alarms": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "submitAlarm",
         "parameters": [
@@ -461,7 +461,7 @@
     "/api/v1/insurance-cases/{caseId}/reject-recalculation": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "rejectInsurance",
         "parameters": [
@@ -501,7 +501,7 @@
     "/api/v1/insurance-cases/{caseId}/recalculate": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "recalculateInsurance",
         "parameters": [
@@ -541,7 +541,7 @@
     "/api/v1/insurance-cases/{caseId}/close": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "closeInsurance",
         "parameters": [
@@ -581,7 +581,7 @@
     "/api/v1/incidents/{incidentId}/evacuation": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "issueEvacuation",
         "parameters": [
@@ -621,49 +621,9 @@
     "/api/v1/incidents/{incidentId}/evacuation/delivery-failed": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "markEvacuationDeliveryFailed",
-        "parameters": [
-          {
-            "name": "incidentId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EvacuationRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/EvacuationCommandDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/incidents/{incidentId}/evacuation/cancel": {
-      "post": {
-        "tags": [
-          "hsms-api-controller"
-        ],
-        "operationId": "cancelEvacuation",
         "parameters": [
           {
             "name": "incidentId",
@@ -701,7 +661,7 @@
     "/api/v1/incidents/{incidentId}/evacuation/delivered": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "markEvacuationDelivered",
         "parameters": [
@@ -729,10 +689,50 @@
         }
       }
     },
+    "/api/v1/incidents/{incidentId}/evacuation/cancel": {
+      "post": {
+        "tags": [
+          "security-controller"
+        ],
+        "operationId": "cancelEvacuation",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvacuationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvacuationCommandDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents/{incidentId}/evacuation/ack": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "acknowledgeEvacuation",
         "parameters": [
@@ -763,7 +763,7 @@
     "/api/v1/incidents/{incidentId}/close": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "closeIncident",
         "parameters": [
@@ -794,7 +794,7 @@
     "/api/v1/harvesters": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "harvesters",
         "responses": {
@@ -815,7 +815,7 @@
       },
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "createHarvester",
         "requestBody": {
@@ -845,7 +845,7 @@
     "/api/v1/crews": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "crews",
         "responses": {
@@ -866,7 +866,7 @@
       },
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "createCrew",
         "requestBody": {
@@ -896,7 +896,7 @@
     "/api/v1/auth/login": {
       "post": {
         "tags": [
-          "hsms-api-controller"
+          "auth-controller"
         ],
         "operationId": "login",
         "requestBody": {
@@ -925,7 +925,7 @@
     "/api/v1/users/{userId}/roles": {
       "patch": {
         "tags": [
-          "hsms-api-controller"
+          "auth-controller"
         ],
         "operationId": "updateUserRoles",
         "parameters": [
@@ -966,7 +966,7 @@
     "/api/v1/risk-policy": {
       "patch": {
         "tags": [
-          "hsms-api-controller"
+          "risk-controller"
         ],
         "operationId": "updateRiskPolicy",
         "requestBody": {
@@ -996,7 +996,7 @@
     "/api/v1/missions/{missionId}": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "mission",
         "parameters": [
@@ -1025,7 +1025,7 @@
       },
       "patch": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "updateMission",
         "parameters": [
@@ -1066,7 +1066,7 @@
     "/api/v1/insurance-cases/{caseId}/terms": {
       "patch": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "updateInsuranceTerms",
         "parameters": [
@@ -1107,7 +1107,7 @@
     "/api/v1/incidents/{incidentId}/classification": {
       "patch": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "classifyIncident",
         "parameters": [
@@ -1148,7 +1148,7 @@
     "/api/v1/roles": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "auth-controller"
         ],
         "operationId": "roles",
         "responses": {
@@ -1171,7 +1171,7 @@
     "/api/v1/reports/missions.csv": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "reporting-controller"
         ],
         "operationId": "missionReportCsv",
         "responses": {
@@ -1196,7 +1196,7 @@
     "/api/v1/reports/incidents.csv": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "reporting-controller"
         ],
         "operationId": "incidentReportCsv",
         "responses": {
@@ -1221,7 +1221,7 @@
     "/api/v1/missions/{missionId}/timeline": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "missionTimeline",
         "parameters": [
@@ -1252,7 +1252,7 @@
     "/api/v1/missions/{missionId}/telemetry/latest": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "latestTelemetry",
         "parameters": [
@@ -1283,7 +1283,7 @@
     "/api/v1/missions/{missionId}/plan": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "mission-controller"
         ],
         "operationId": "missionPlan",
         "parameters": [
@@ -1314,7 +1314,7 @@
     "/api/v1/insurance-cases": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "insuranceCases",
         "responses": {
@@ -1337,7 +1337,7 @@
     "/api/v1/insurance-cases/{caseId}": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "insuranceCase",
         "parameters": [
@@ -1368,7 +1368,7 @@
     "/api/v1/insurance-cases/{caseId}/history": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "insurance-controller"
         ],
         "operationId": "insuranceHistory",
         "parameters": [
@@ -1402,7 +1402,7 @@
     "/api/v1/incidents/{incidentId}": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "incident",
         "parameters": [
@@ -1433,7 +1433,7 @@
     "/api/v1/incidents/stream": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "operations-controller"
         ],
         "operationId": "events",
         "responses": {
@@ -1453,7 +1453,7 @@
     "/api/v1/incidents/queue": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "security-controller"
         ],
         "operationId": "incidentQueue",
         "responses": {
@@ -1476,7 +1476,7 @@
     "/api/v1/harvesters/{harvesterId}": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "harvester",
         "parameters": [
@@ -1507,7 +1507,7 @@
     "/api/v1/harvesters/free": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "freeHarvesters",
         "responses": {
@@ -1530,7 +1530,7 @@
     "/api/v1/dashboard/operations": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "operations-controller"
         ],
         "operationId": "dashboard",
         "parameters": [
@@ -1570,7 +1570,7 @@
     "/api/v1/crews/{crewId}": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "crew",
         "parameters": [
@@ -1601,7 +1601,7 @@
     "/api/v1/crews/free": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "harvester-controller"
         ],
         "operationId": "freeCrews",
         "responses": {
@@ -1624,7 +1624,7 @@
     "/api/v1/bootstrap": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "operations-controller"
         ],
         "operationId": "bootstrap",
         "responses": {
@@ -1644,7 +1644,7 @@
     "/api/v1/auth/me": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "auth-controller"
         ],
         "operationId": "me",
         "responses": {
@@ -1664,7 +1664,7 @@
     "/api/v1/audit": {
       "get": {
         "tags": [
-          "hsms-api-controller"
+          "operations-controller"
         ],
         "operationId": "audit",
         "responses": {
@@ -1932,6 +1932,13 @@
           },
           "slaBreached": {
             "type": "boolean"
+          },
+          "firstDecisionAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operatorLogin": {
+            "type": "string"
           },
           "closedAt": {
             "type": "string",
@@ -2277,30 +2284,37 @@
         "type": "object",
         "properties": {
           "title": {
-            "type": "string"
+            "type": "string",
+            "writeOnly": true
           },
           "zoneId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "harvesterId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "crewId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "plannedStart": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "writeOnly": true
           },
           "plannedEnd": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "writeOnly": true
           },
           "route": {
             "type": "array",
+            "writeOnly": true,
             "items": {
               "$ref": "#/components/schemas/RoutePointDto"
             }
@@ -2374,8 +2388,7 @@
             "format": "date-time"
           },
           "spiceAmount": {
-            "type": "number",
-            "minimum": 0
+            "type": "number"
           },
           "harvesterFinalStatus": {
             "type": "string"
@@ -2383,14 +2396,7 @@
           "abnormalSituations": {
             "type": "string"
           }
-        },
-        "required": [
-          "actualStart",
-          "actualEnd",
-          "spiceAmount",
-          "harvesterFinalStatus",
-          "abnormalSituations"
-        ]
+        }
       },
       "LaunchRequest": {
         "type": "object",
@@ -2799,11 +2805,6 @@
       },
       "RiskPolicyUpdateRequest": {
         "type": "object",
-        "required": [
-          "changeReason",
-          "validatedScenarios",
-          "choamImpact"
-        ],
         "properties": {
           "version": {
             "type": "string"
@@ -2873,30 +2874,37 @@
         "type": "object",
         "properties": {
           "title": {
-            "type": "string"
+            "type": "string",
+            "writeOnly": true
           },
           "zoneId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "harvesterId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "crewId": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "writeOnly": true
           },
           "plannedStart": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "writeOnly": true
           },
           "plannedEnd": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "writeOnly": true
           },
           "route": {
             "type": "array",
+            "writeOnly": true,
             "items": {
               "$ref": "#/components/schemas/RoutePointDto"
             }
@@ -3037,6 +3045,10 @@
       "DashboardDto": {
         "type": "object",
         "properties": {
+          "totalMissions": {
+            "type": "integer",
+            "format": "int64"
+          },
           "activeMissions": {
             "type": "integer",
             "format": "int64"

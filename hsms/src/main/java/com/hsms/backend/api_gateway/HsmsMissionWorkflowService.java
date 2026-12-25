@@ -9,7 +9,8 @@ import com.hsms.backend.common.MissionPatchRequest;
 import com.hsms.backend.common.MissionStatus;
 import com.hsms.backend.common.RiskCancelRequest;
 import com.hsms.backend.common.RiskSnapshotDto;
-import com.hsms.backend.insurance.api.InsuranceApi;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.annotation.Transactional;
 import com.hsms.backend.mission.api.MissionApi;
 import com.hsms.backend.risk.api.RiskApi;
 import com.hsms.backend.security.api.SecurityApi;
@@ -21,20 +22,23 @@ public class HsmsMissionWorkflowService {
     private final MissionApi missionApi;
     private final RiskApi riskApi;
     private final SecurityApi securityApi;
-    private final InsuranceApi insuranceApi;
+    private final InsuranceOutbox delivery;
+    private final TransactionOperations transactions;
 
     public HsmsMissionWorkflowService(
             MissionApi missionApi,
             RiskApi riskApi,
             SecurityApi securityApi,
-            InsuranceApi insuranceApi
+            InsuranceOutbox delivery, TransactionOperations transactions
     ) {
         this.missionApi = missionApi;
         this.riskApi = riskApi;
         this.securityApi = securityApi;
-        this.insuranceApi = insuranceApi;
+        this.delivery = delivery;
+        this.transactions = transactions;
     }
 
+    @Transactional
     public MissionDto updateMission(String actor, long missionId, MissionPatchRequest request) {
         MissionDto updated = missionApi.updateMission(actor, missionId, request);
         if (updated.draftMissingFields() != null && !updated.draftMissingFields().isBlank()) {
@@ -46,6 +50,7 @@ public class HsmsMissionWorkflowService {
         return missionApi.mission(missionId);
     }
 
+    @Transactional
     public RiskSnapshotDto assessRisk(String actor, long missionId) {
         RiskSnapshotDto risk = riskApi.assessRisk(actor, missionId);
         missionApi.recordRiskAssessment(actor, missionId, risk.id(), risk.calculatedAt());
@@ -53,10 +58,16 @@ public class HsmsMissionWorkflowService {
     }
 
     public MissionDto riskCancelMission(String actor, long missionId, RiskCancelRequest request) {
+        transactions.executeWithoutResult(tx -> saveCancellation(actor, missionId, request));
+        delivery.send(missionId);
+        return missionApi.mission(missionId);
+    }
+
+    private void saveCancellation(String actor, long missionId, RiskCancelRequest request) {
         RiskSnapshotDto risk = riskApi.assessRisk(actor, missionId);
         missionApi.recordRiskAssessment(actor, missionId, risk.id(), risk.calculatedAt());
         MissionDto cancelled = missionApi.riskCancelMission(actor, missionId, request);
-        insuranceApi.openInsuranceCase(actor, new InsuranceCaseOpenRequest(
+        delivery.recordDecision(new InsuranceCaseOpenRequest(
                 missionId,
                 null,
                 InsuranceTrigger.RISK_CANCELLATION,
@@ -73,16 +84,21 @@ public class HsmsMissionWorkflowService {
                 null,
                 cancelled.status()
         ));
-        return missionApi.mission(missionId);
     }
 
     public MissionDto closeMission(String actor, long missionId, MissionCloseRequest request) {
+        transactions.executeWithoutResult(tx -> saveClose(actor, missionId, request));
+        delivery.send(missionId);
+        return missionApi.mission(missionId);
+    }
+
+    private void saveClose(String actor, long missionId, MissionCloseRequest request) {
         MissionDto closed = missionApi.closeMission(actor, missionId, request);
-        if (!closed.incidentIds().isEmpty() || closed.status() == MissionStatus.LOST) {
+        if (!closed.incidentIds().isEmpty() || closed.status() == MissionStatus.LOST || closed.status() == MissionStatus.CANCELLED) {
             Long incidentId = closed.incidentIds().isEmpty() ? null : closed.incidentIds().get(closed.incidentIds().size() - 1);
             InsuranceTrigger trigger = closed.status() == MissionStatus.LOST ? InsuranceTrigger.MISSION_LOSS : InsuranceTrigger.MISSION_CLOSE;
             IncidentDto incident = incidentId == null ? null : securityApi.incident(incidentId);
-            insuranceApi.openInsuranceCase(actor, new InsuranceCaseOpenRequest(
+            delivery.recordDecision(new InsuranceCaseOpenRequest(
                     missionId,
                     incidentId,
                     trigger,
@@ -100,6 +116,5 @@ public class HsmsMissionWorkflowService {
                     closed.status()
             ));
         }
-        return missionApi.mission(missionId);
     }
 }

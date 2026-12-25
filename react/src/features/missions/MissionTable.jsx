@@ -1,4 +1,4 @@
-import { Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Button, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { terminalMissionStatuses } from '../../shared/constants';
 import { fmtDate } from '../../shared/formatters';
 import { missionStatusHint, riskDecisionText, statusColor, statusText } from '../../shared/status';
@@ -10,22 +10,18 @@ export function MissionTable({ missions, selectedMission, onSelect }) {
           <TableRow>
             <TableCell>ID</TableCell>
             <TableCell>Статус</TableCell>
-            <TableCell>Зона</TableCell>
             <TableCell>Окно</TableCell>
             <TableCell>Экипаж</TableCell>
-            <TableCell>Мониторинг</TableCell>
             <TableCell>Риск</TableCell>
           </TableRow>
       </TableHead>
       <TableBody>
         {missions.map((mission) => (
-          <TableRow key={mission.id} hover selected={mission.id === selectedMission?.id} onClick={() => onSelect(mission.id)}>
-            <TableCell>HRV-{mission.id}</TableCell>
+          <TableRow key={mission.id} hover={Boolean(onSelect)} selected={mission.id === selectedMission?.id} onClick={onSelect ? () => onSelect(mission.id) : undefined}>
+            <TableCell>{onSelect ? <Button size="small">HRV-{mission.id}</Button> : `HRV-${mission.id}`}<Typography variant="body2">{mission.title}</Typography><Typography variant="caption">{mission.zoneName}</Typography></TableCell>
             <TableCell><MissionStatusCell mission={mission} /></TableCell>
-            <TableCell>{mission.zoneName || '—'}</TableCell>
             <TableCell>{fmtDate(mission.plannedStart)} – {fmtDate(mission.plannedEnd)}</TableCell>
             <TableCell>{mission.crewName || '—'}</TableCell>
-            <TableCell>{mission.monitoringPriority ? mission.monitoringPriority : '—'}</TableCell>
             <TableCell><MissionRiskCell mission={mission} /></TableCell>
           </TableRow>
         ))}
@@ -49,7 +45,7 @@ function MissionRiskCell({ mission }) {
       <Stack spacing={0.25}>
         <Chip size="small" color="warning" label="Пересчитать" />
         <Typography variant="caption" color="text.secondary">
-          {mission.risk ? `Последний: ${mission.risk.riskScore}/100` : mission.riskReviewReason || 'Нет актуального snapshot'}
+          {mission.risk ? `Последний: ${mission.risk.riskScore}/100` : mission.riskReviewReason || 'Нет актуальной оценки'}
         </Typography>
       </Stack>
     );

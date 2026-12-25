@@ -17,6 +17,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
     Optional<Incident> findFirstByMissionIdAndStatusNotOrderBySlaStartedAtAscIdAsc(Long missionId, IncidentStatus status);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     List<Incident> findByStatusNotOrderBySlaDeadlineAtAscIdAsc(IncidentStatus status);
 
     List<Incident> findByStatusIn(Collection<IncidentStatus> statuses);

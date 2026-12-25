@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { API_BASE } from '../shared/constants';
-import { realtimeSeverity, realtimeText } from '../shared/realtime';
+
 
 const MAX_RECONNECT_DELAY_MS = 30000;
 const BASE_RECONNECT_DELAY_MS = 1000;
@@ -19,6 +19,9 @@ export function useIncidentStream({ sessionToken, refresh, notify, setStreamStat
     if (!sessionToken) return undefined;
 
     const controller = new AbortController();
+    let refreshTimer;
+    let refreshing = false;
+    let pending = false;
     let reconnectTimer = null;
     let reconnectAttempt = 0;
     let buffer = '';
@@ -27,10 +30,27 @@ export function useIncidentStream({ sessionToken, refresh, notify, setStreamStat
       const parsed = parseEventBlock(block);
       if (!parsed) return;
       setStreamState('online');
-      if (parsed.action === 'CONNECTED') return;
-      notify(realtimeSeverity(parsed.action), realtimeText(parsed.action));
-      refresh().catch(() => undefined);
+      scheduleRefresh();
     };
+
+    function scheduleRefresh() {
+      pending = true;
+      if (refreshTimer || refreshing || controller.signal.aborted) return;
+      refreshTimer = window.setTimeout(async () => {
+        refreshTimer = null;
+        if (controller.signal.aborted) return;
+        pending = false;
+        refreshing = true;
+        try {
+          await refresh();
+        } catch {
+          setStreamState('degraded');
+        } finally {
+          refreshing = false;
+          if (pending) scheduleRefresh();
+        }
+      }, 180);
+    }
 
     async function connect() {
       try {
@@ -77,6 +97,7 @@ export function useIncidentStream({ sessionToken, refresh, notify, setStreamStat
     connect();
     return () => {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      window.clearTimeout(refreshTimer);
       controller.abort();
     };
   }, [notify, refresh, sessionToken, setStreamState]);

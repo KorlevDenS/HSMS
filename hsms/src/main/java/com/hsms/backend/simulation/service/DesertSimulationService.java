@@ -69,7 +69,8 @@ public class DesertSimulationService implements SimulationApi {
         missionRequest.setPlannedEnd(now.plusSeconds(4 * 3600L));
         missionRequest.setRoute(route);
         MissionDto mission = missionApi.createMission(actorLogin, missionRequest);
-        riskApi.assessRisk(actorLogin, mission.id());
+        RiskSnapshotDto initial = riskApi.assessRisk(actorLogin, mission.id());
+        missionApi.recordRiskAssessment(actorLogin, mission.id(), initial.id(), initial.calculatedAt());
         mission = missionApi.launchMission(actorLogin, mission.id(), new LaunchRequest(true, "Старт тестового сценария среды"));
 
         List<TelemetryEventDto> telemetry = new ArrayList<>();
@@ -78,7 +79,7 @@ public class DesertSimulationService implements SimulationApi {
             String status = equipmentStatus(index, scenario);
             TelemetryResponse response = harvesterApi.submitTelemetry(actorLogin, mission.id(), new TelemetryRequest(
                     "sim-" + mission.id() + "-tel-" + index,
-                    now.plusSeconds(700 + index * 60L),
+                    Instant.now(),
                     base.lat() + index * 0.012,
                     base.lon() + index * 0.015,
                     status
@@ -90,7 +91,7 @@ public class DesertSimulationService implements SimulationApi {
         if (scenario.includeAlarm()) {
             alarm = securityApi.submitAlarm(actorLogin, mission.id(), new AlarmRequest(
                     "sim-" + mission.id() + "-alarm-1",
-                    now.plusSeconds(700 + scenario.telemetryPoints() * 60L),
+                    Instant.now(),
                     "Симулятор: акустическая и сейсмическая сигнатура угрозы"
             ));
             securityApi.classifyIncident(actorLogin, alarm.incidentId(), new ClassificationRequest(

@@ -68,6 +68,10 @@ public class RiskScoreService implements RiskApi {
     @Override
     public RiskSnapshotDto assessRisk(String actorLogin, long missionId) {
         HsmsUser actor = access.requireAny(actorLogin, RoleCode.ROLE_SUPPLY_MANAGER, RoleCode.ROLE_ADMINISTRATOR, RoleCode.ROLE_SECURITY_HEADQUARTERS_OPERATOR);
+        MissionStatus status = dto.lockMission(missionId).getStatus();
+        if (!status.preparing() && status != MissionStatus.ACTIVE) {
+            throw badRequest("Рейс завершён", "Откройте историю риска.");
+        }
         RiskScore risk = calculateAndPersist(missionId, false);
         riskAssessments.increment();
         audit.record(actor, "RISK_ASSESSED", "risk_snapshot", risk.getId(), missionId, Map.of(
@@ -106,6 +110,7 @@ public class RiskScoreService implements RiskApi {
         policy.setChoamImpact(choamImpact);
         policy.setActive(true);
         RiskPolicy saved = riskPolicyRepository.saveAndFlush(policy);
+        riskScoreRepository.invalidateOpenMissions();
         audit.record(actor, "RISK_POLICY_UPDATED", "risk_policy", saved.getId(), null, Map.ofEntries(
                 Map.entry("owner", actor.getLogin()),
                 Map.entry("reason", changeReason),
@@ -195,7 +200,7 @@ public class RiskScoreService implements RiskApi {
         risk.setRiskScore(riskScoreValue);
         risk.setLaunchAllowed(decisionZone != DecisionZone.BLOCKING);
         risk.setDecisionZone(decisionZone);
-        risk.setBlockingReason(decisionZone == DecisionZone.BLOCKING ? "Risk-score выше блокирующего порога" : "");
+        risk.setBlockingReason(decisionZone == DecisionZone.BLOCKING ? "Достигнут блокирующий порог риска" : "");
         risk.setDataQuality(quality);
         risk.setCalculatedAt(now);
         risk.setValidForRouteVersion(mission.routeVersion());
@@ -213,7 +218,7 @@ public class RiskScoreService implements RiskApi {
         return riskScoreRepository.saveAndFlush(risk);
     }
 
-    private DecisionZone decisionZone(int riskScoreValue, RiskPolicy policy) {
+    static DecisionZone decisionZone(int riskScoreValue, RiskPolicy policy) {
         if (riskScoreValue >= policy.getBlockThreshold()) {
             return DecisionZone.BLOCKING;
         }
@@ -263,7 +268,7 @@ public class RiskScoreService implements RiskApi {
     }
 
     private void requireCompleteMissionForRisk(MissionDto mission) {
-        if (mission.zoneId() == null
+        if (mission.draftMissingFields() != null || mission.zoneId() == null
                 || mission.harvesterId() == null
                 || mission.crewId() == null
                 || mission.plannedStart() == null

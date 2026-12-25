@@ -1,0 +1,67 @@
+name: hsms_demo18
+services:
+  db:
+    image: postgres:18.3
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hsms
+      POSTGRES_USER: hsms
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run demo.sh}
+    volumes:
+      - pg18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hsms", "-d", "hsms"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  spring:
+    image: eclipse-temurin:17-jre
+    restart: unless-stopped
+    command: ["java", "-jar", "/app/hsms.jar"]
+    volumes:
+      - ./hsms.jar:/app/hsms.jar:ro
+    environment:
+      POSTGRES_USER: hsms
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run demo.sh}
+      JDBC_DATABASE_URL: jdbc:postgresql://db:5432/hsms
+      HSMS_TOKEN_SECRET: ${TOKEN_SECRET:?Run demo.sh}
+      HSMS_ALLOWED_ORIGINS: https://localhost:${HSMS_DEMO_PORT:-18443}
+      HSMS_REQUIRE_HTTPS: "true"
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 5s
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HSMS_DEMO_PORT:-18443}:8443"
+    volumes:
+      - ./dist:/srv:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ca:/data
+    depends_on: [spring]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEMO_PROMETHEUS_PORT:-19090}:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+  grafana:
+    image: grafana/grafana:12.3.2
+    profiles: [monitoring]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEMO_GRAFANA_PORT:-13000}:3000"
+    volumes:
+      - ./grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${MONITOR_PASSWORD:?Run demo.sh}
+    depends_on: [prometheus]
+volumes:
+  pg18:
+  ca:

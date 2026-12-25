@@ -9,5 +9,6 @@ import java.util.Collection;
 import java.util.List;
 
 public interface EvacuationCommandRepository extends JpaRepository<EvacuationCommand, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     List<EvacuationCommand> findByStatusInAndExpiresAtBefore(Collection<EvacuationStatus> statuses, Instant expiresAt);
 }

@@ -20,14 +20,14 @@ public class TelemetryService {
     }
 
     public void validateCoordinates(double lat, double lon) {
-        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
             throw badRequest("Координаты телеметрии вне допустимого диапазона", "Проверьте широту и долготу пакета.");
         }
     }
 
     public void validateEventTime(Instant eventTime, Instant receivedAt) {
         if (eventTime.isAfter(receivedAt.plus(MAX_FUTURE_CLOCK_SKEW))) {
-            throw badRequest("Timestamp телеметрии находится в будущем", "Проверьте часы полевого контура и повторите передачу пакета.");
+            throw badRequest("Время события находится в будущем", "Проверьте часы полевого контура и повторите передачу пакета.");
         }
     }
 

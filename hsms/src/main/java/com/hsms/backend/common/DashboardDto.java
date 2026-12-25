@@ -5,13 +5,14 @@ import java.time.Instant;
 import java.util.Map;
 
 public record DashboardDto(
+            long totalMissions,
             long activeMissions,
             long closedMissions,
             long cancelledMissions,
             long openIncidents,
             long slaBreaches,
-            double slaCompliancePercent,
-            double averageReactionSeconds,
+            Double slaCompliancePercent,
+            Double averageReactionSeconds,
             long openInsuranceCases,
             BigDecimal averagePremium,
             Map<Severity, Long> incidentsBySeverity,

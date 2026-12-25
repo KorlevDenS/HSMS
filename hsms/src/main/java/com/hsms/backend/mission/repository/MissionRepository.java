@@ -10,7 +10,11 @@ import java.util.Collection;
 import java.util.List;
 
 public interface MissionRepository extends JpaRepository<Mission, Long> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"zone", "harvester", "crew", "route"})
     List<Mission> findAllByOrderByIdAsc();
+
+    @Query("select m.status from Mission m where m.createdAt between :start and :end")
+    List<MissionStatus> statusesBetween(@Param("start") java.time.Instant start, @Param("end") java.time.Instant end);
 
     long countByStatus(MissionStatus status);
 

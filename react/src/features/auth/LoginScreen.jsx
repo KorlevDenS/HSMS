@@ -4,6 +4,7 @@ import { roles } from '../../app/navigation';
 import { MessageSnackbar } from '../../shared/components/MessageSnackbar';
 
 export function LoginScreen({ busy, loginName, message, password, setLoginName, setMessage, setPassword, signIn }) {
+  const custom = !roles.some(([value]) => value === loginName);
   return (
     <Box className="login-shell">
       <Paper className="login-panel" elevation={3}>
@@ -29,8 +30,8 @@ export function LoginScreen({ busy, loginName, message, password, setLoginName, 
               labelId="login-user-label"
               name="loginName"
               label="Пользователь"
-              value={loginName}
-              onChange={(event) => setLoginName(event.target.value)}
+              value={custom ? 'other' : loginName}
+              onChange={(event) => setLoginName(event.target.value === 'other' ? '' : event.target.value)}
               inputProps={{ id: 'login-user-native', 'aria-label': 'Пользователь' }}
             >
               {roles.map(([value, label]) => (
@@ -38,8 +39,10 @@ export function LoginScreen({ busy, loginName, message, password, setLoginName, 
                   {label}
                 </MenuItem>
               ))}
+              <MenuItem value="other">Другой пользователь</MenuItem>
             </Select>
           </FormControl>
+          {custom && <TextField label="Логин" id="custom-login" autoComplete="username" value={loginName} onChange={event => setLoginName(event.target.value)} required />}
           <TextField
             id="login-password"
             name="password"
@@ -50,7 +53,7 @@ export function LoginScreen({ busy, loginName, message, password, setLoginName, 
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
           />
-          <Button type="submit" variant="contained" startIcon={<Login />} disabled={busy}>
+          <Button type="submit" variant="contained" startIcon={<Login />} disabled={busy || !loginName.trim() || !password}>
             Войти
           </Button>
           {busy && <LinearProgress />}

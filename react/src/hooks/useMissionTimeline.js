@@ -36,5 +36,5 @@ export function useMissionTimeline({ api, missionId, refreshKey }) {
     };
   }, [api, missionId, refreshKey]);
 
-  return { error, loading, timeline };
+  return { error, loading, timeline: timeline?.mission?.id === missionId ? timeline : null };
 }

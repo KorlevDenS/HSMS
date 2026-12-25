@@ -1,0 +1,518 @@
+[
+  {
+    "suite": "com.hsms.backend.HsmsApplicationTests",
+    "method": "contextLoads",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsModulithTests",
+    "method": "applicationModulesRespectDeclaredBoundaries",
+    "elapsed_s": 0.057,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsModulithTests",
+    "method": "restAdaptersRemainFocusedByDocumentedContour",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsNfrSmokeTests",
+    "method": "prometheusEndpointExposesDomainMetricsWithoutJwt",
+    "elapsed_s": 0.209,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsNfrSmokeTests",
+    "method": "telemetryPostPathAcceptsDocumentedBurstWithoutErrors",
+    "elapsed_s": 0.982,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsNfrSmokeTests",
+    "method": "riskModelSanityCoversRangeAndMonotonicity",
+    "elapsed_s": 0.109,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsNfrSmokeTests",
+    "method": "apiAndRiskPathStayWithinDocumentedNfrLimits",
+    "elapsed_s": 0.204,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "riskListGovernanceTelemetryAndEvacuationControlsAreEnforced",
+    "elapsed_s": 0.393,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "allFourUseCasesWorkThroughHttpApi",
+    "elapsed_s": 0.507,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "draftAndRiskCancellationPayloadsMatchRequirements",
+    "elapsed_s": 0.173,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "alternativeSecurityAndPolicyFlowsWorkThroughHttpApi",
+    "elapsed_s": 0.367,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "rbacResourceAndEvacuationFailureControlsAreEnforced",
+    "elapsed_s": 0.377,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.HsmsWorkflowApiTests",
+    "method": "missionRouteCanBeReplacedWithReusedSequenceNumbers",
+    "elapsed_s": 0.106,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[1]",
+    "elapsed_s": 0.028,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[2]",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[3]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[4]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[5]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "bootstrap(RoleCode)[6]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "create",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "denied",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.auth.service.AuthUnitTests",
+    "method": "login",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "receive(int, boolean, String, FreshnessStatus, boolean)[1]",
+    "elapsed_s": 0.131,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "receive(int, boolean, String, FreshnessStatus, boolean)[2]",
+    "elapsed_s": 0.005,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "receive(int, boolean, String, FreshnessStatus, boolean)[3]",
+    "elapsed_s": 0.004,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "receive(int, boolean, String, FreshnessStatus, boolean)[4]",
+    "elapsed_s": 0.004,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "receive(int, boolean, String, FreshnessStatus, boolean)[5]",
+    "elapsed_s": 0.004,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "duplicate",
+    "elapsed_s": 0.006,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "invalid(double, double)[1]",
+    "elapsed_s": 0.005,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "invalid(double, double)[2]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "invalid(double, double)[3]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.harvester.service.TelemetryUnitTests",
+    "method": "invalid(double, double)[4]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "reject",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "premium(MissionStatus, BigDecimal)[1]",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "premium(MissionStatus, BigDecimal)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "open",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "close",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "terms",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "missing",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "forbidden(InsuranceStatus)[1]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.insurance.service.InsuranceUnitTests",
+    "method": "forbidden(InsuranceStatus)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "editDraft",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "missingReport",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "cancel",
+    "elapsed_s": 0.0,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[1]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[3]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[4]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[5]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "launch(DecisionZone, boolean, String, boolean, boolean)[6]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "report",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "close(MissionStatus)[1]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "close(MissionStatus)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "close(MissionStatus)[3]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "draft(boolean)[1]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "draft(boolean)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "recordRisk",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "acknowledge",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.mission.service.MissionUnitTests",
+    "method": "incompleteReport",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[1]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[2]",
+    "elapsed_s": 0.0,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[3]",
+    "elapsed_s": 0.0,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[4]",
+    "elapsed_s": 0.0,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[5]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "boundary(int, DecisionZone)[6]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "assess",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "updatePolicy",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "incomplete",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.risk.service.RiskUnitTests",
+    "method": "stale",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "noAcknowledgement",
+    "elapsed_s": 0.022,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "failure",
+    "elapsed_s": 0.006,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "delivered",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "ack(EvacuationStatus)[1]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "ack(EvacuationStatus)[2]",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "ack(EvacuationStatus)[3]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "ack(EvacuationStatus)[4]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "ack(EvacuationStatus)[5]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "alarm",
+    "elapsed_s": 0.005,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "close",
+    "elapsed_s": 0.03,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "evacuate",
+    "elapsed_s": 0.003,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "classify(Severity, boolean, IncidentStatus)[1]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "classify(Severity, boolean, IncidentStatus)[2]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.security.service.SecurityUnitTests",
+    "method": "classify(Severity, boolean, IncidentStatus)[3]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.simulation.service.SimulationUnitTests",
+    "method": "scenario(long, boolean, int)[1]",
+    "elapsed_s": 0.076,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.simulation.service.SimulationUnitTests",
+    "method": "scenario(long, boolean, int)[2]",
+    "elapsed_s": 0.001,
+    "status": "PASS"
+  },
+  {
+    "suite": "com.hsms.backend.simulation.service.SimulationUnitTests",
+    "method": "scenario(long, boolean, int)[3]",
+    "elapsed_s": 0.002,
+    "status": "PASS"
+  }
+]

@@ -60,6 +60,9 @@ class HsmsWorkflowApiTests extends H2IntegrationTestBase {
         assertThat(plan.get("missionId")).isEqualTo((int) missionId);
         Map<String, Object> acknowledgedPlan = post(crewActor, "/missions/" + missionId + "/plan/ack", Map.of());
         assertThat(acknowledgedPlan.get("acknowledgedBy")).isEqualTo(crewActor);
+        assertThat(post(crewActor, "/missions/" + missionId + "/plan/ack", Map.of()).get("acknowledgedAt"))
+                .isEqualTo(acknowledgedPlan.get("acknowledgedAt"));
+        assertThat(status("dispatcher", "POST", "/missions/" + missionId + "/risk-cancel", Map.of("reason", "late"))).isEqualTo(400);
 
         Map<String, Object> telemetry = post(crewActor, "/missions/" + missionId + "/telemetry", Map.of(
                 "externalEventId", "it-telemetry-1",
@@ -89,6 +92,8 @@ class HsmsWorkflowApiTests extends H2IntegrationTestBase {
                 "reason", "Сигнатура песчаного червя"
         ));
         long incidentId = ((Number) alarm.get("incidentId")).longValue();
+        assertThat(post(crewActor, "/missions/" + missionId + "/alarms", Map.of(
+                "externalEventId", "it-alarm-1", "eventTime", Instant.now().toString(), "reason", "Повтор")).get("alarmId")).isEqualTo(alarm.get("alarmId"));
         Map<String, Object> missionAfterAlarm = getJson("dispatcher", "/missions/" + missionId);
         assertThat(missionAfterAlarm.get("riskReviewRequiredAt")).isNull();
         assertThat(missionAfterAlarm.get("riskReviewReason")).isNull();
@@ -202,6 +207,16 @@ class HsmsWorkflowApiTests extends H2IntegrationTestBase {
                 "reason", "Финальное страховое решение"
         ));
         assertThat(closedCase.get("status")).isEqualTo("CLOSED");
+        for (String operation : List.of("risk-assessments", "launch", "risk-cancel", "close")) {
+            assertThat(status("dispatcher", "POST", "/missions/" + missionId + "/" + operation,
+                    Map.of("reason", "test", "finalStatus", "CLOSED", "confirmWarning", true))).as(operation).isEqualTo(400);
+        }
+        assertThat(status("dispatcher", "PATCH", "/missions/" + missionId, Map.of("title", "test"))).isEqualTo(400);
+        for (String operation : List.of("recalculate", "close", "reject-recalculation")) {
+            assertThat(status("insurance", "POST", "/insurance-cases/" + insuranceCaseId + "/" + operation,
+                    Map.of("reason", "test"))).as(operation).isEqualTo(400);
+        }
+        assertThat(getJson("dispatcher", "/missions/" + missionId).get("status")).isEqualTo("CLOSED");
 
         String missionsCsv = get("dispatcher", "/reports/missions.csv");
         assertThat(missionsCsv)
